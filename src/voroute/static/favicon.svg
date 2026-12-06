@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" role="img" aria-label="VoRoute">
+  <style>
+    .bars { stroke: #38bdf8; }
+    .check { stroke: #7cd4fb; }
+    @media (prefers-color-scheme: light) {
+      .bars, .check { stroke: #0a1424; }
+    }
+  </style>
+  <g fill="none" class="bars" stroke-width="5" stroke-linecap="round">
+    <line x1="12" y1="34" x2="12" y2="46"/>
+    <line x1="23" y1="26" x2="23" y2="54"/>
+    <line x1="34" y1="18" x2="34" y2="54"/>
+  </g>
+  <path class="check" d="M40 44 l8 11 l20 -28" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

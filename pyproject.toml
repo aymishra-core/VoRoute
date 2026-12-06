@@ -42,6 +42,8 @@ voroute = [
     "alembic/versions/*.py",
     "templates/*.html",
     "static/*.css",
+    "static/*.svg",
+    "static/favicon-32.png",
 ]
 
 [tool.pytest.ini_options]

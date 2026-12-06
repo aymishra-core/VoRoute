@@ -1,36 +1,61 @@
-"""Turn a fixed confirmation script into an MP3 Twilio can fetch."""
+"""Turn a fixed confirmation script into an MP3 Twilio can fetch from R2."""
 
-from pathlib import Path
+import logging
+from typing import Protocol
 
 import httpx
 
 from voroute.config import settings
 
-AUDIO_DIR = Path("audio")
+logger = logging.getLogger("voroute.voline")
+
 MODEL_ID = "eleven_flash_v2_5"
 DEFAULT_VOICE_ID = "EQUOIWLnCLlSTuJ0h49o"
+AUDIO_URL_TTL_SECONDS = 900
 _TTS_URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
 
 
 class SpeechError(Exception):
-    """ElevenLabs did not produce audio. The call can still use <Say>."""
+    """ElevenLabs or R2 did not produce a clip. The call can still use <Say>."""
 
 
-def audio_path(job_id: str, clip: str = "") -> Path:
+class AudioStore(Protocol):
+    def put(self, key: str, body: bytes) -> None:
+        """Store one MP3. A later signed URL must return these bytes."""
+
+    def exists(self, key: str) -> bool:
+        """True when the object is already stored."""
+
+    def signed_url(self, key: str) -> str:
+        """GET URL that expires after AUDIO_URL_TTL_SECONDS."""
+
+
+_store: AudioStore | None = None
+
+
+def object_key(job_id: str, clip: str = "") -> str:
     stem = f"{job_id}-{clip}" if clip else job_id
-    return AUDIO_DIR / f"{stem}.mp3"
+    return f"audio/{stem}.mp3"
 
 
-def synthesize(job_id: str, text: str, clip: str = "") -> Path:
-    key = settings.elevenlabs_api_key.strip()
-    if not key:
+def get_audio_store() -> AudioStore:
+    if _store is not None:
+        return _store
+    return _R2Store()
+
+
+def synthesize(job_id: str, text: str, clip: str = "") -> str:
+    """Upload the ElevenLabs MP3 and return its object key. Nothing is written to disk."""
+
+    api_key = settings.elevenlabs_api_key.strip()
+    if not api_key:
         raise SpeechError("ELEVENLABS_API_KEY is not set")
     voice_id = settings.elevenlabs_voice_id.strip() or DEFAULT_VOICE_ID
     try:
         response = httpx.post(
             _TTS_URL.format(voice_id=voice_id),
             headers={
-                "xi-api-key": key,
+                "xi-api-key": api_key,
                 "Accept": "audio/mpeg",
                 "Content-Type": "application/json",
             },
@@ -41,7 +66,98 @@ def synthesize(job_id: str, text: str, clip: str = "") -> Path:
         raise SpeechError(str(exc)) from exc
     if response.status_code != 200 or not response.content:
         raise SpeechError(f"elevenlabs status={response.status_code}")
-    AUDIO_DIR.mkdir(parents=True, exist_ok=True)
-    path = audio_path(job_id, clip)
-    path.write_bytes(response.content)
-    return path
+    key = object_key(job_id, clip)
+    try:
+        get_audio_store().put(key, response.content)
+    except SpeechError:
+        raise
+    except Exception as exc:
+        raise SpeechError(str(exc)) from exc
+    return key
+
+
+def signed_play_url(job_id: str, clip: str = "") -> str:
+    key = object_key(job_id, clip)
+    try:
+        return get_audio_store().signed_url(key)
+    except SpeechError:
+        raise
+    except Exception as exc:
+        raise SpeechError(str(exc)) from exc
+
+
+def redirect_target(job_id: str, clip: str = "") -> str | None:
+    """A fresh signed URL when the object exists. None when it does not."""
+
+    key = object_key(job_id, clip)
+    store = get_audio_store()
+    try:
+        if not store.exists(key):
+            return None
+        return store.signed_url(key)
+    except SpeechError:
+        return None
+    except Exception as exc:
+        logger.info("audio key=%s redirect failed reason=%s", key, exc)
+        return None
+
+
+class _R2Store:
+    def put(self, key: str, body: bytes) -> None:
+        endpoint, key_id, secret, bucket = _r2_settings()
+        _client(endpoint, key_id, secret).put_object(
+            Bucket=bucket,
+            Key=key,
+            Body=body,
+            ContentType="audio/mpeg",
+        )
+
+    def exists(self, key: str) -> bool:
+        endpoint, key_id, secret, bucket = _r2_settings()
+        from botocore.exceptions import ClientError
+
+        try:
+            _client(endpoint, key_id, secret).head_object(Bucket=bucket, Key=key)
+        except ClientError as exc:
+            status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+            code = str(exc.response.get("Error", {}).get("Code", ""))
+            if status == 404 or code in {"404", "NoSuchKey", "NotFound"}:
+                return False
+            raise SpeechError(f"r2 head status={status or code}") from exc
+        return True
+
+    def signed_url(self, key: str) -> str:
+        endpoint, key_id, secret, bucket = _r2_settings()
+        url = _client(endpoint, key_id, secret).generate_presigned_url(
+            "get_object",
+            Params={"Bucket": bucket, "Key": key},
+            ExpiresIn=AUDIO_URL_TTL_SECONDS,
+        )
+        return str(url)
+
+
+def _r2_settings() -> tuple[str, str, str, str]:
+    endpoint = settings.r2_endpoint.strip()
+    account = settings.r2_account_id.strip()
+    if not endpoint and account:
+        endpoint = f"https://{account}.r2.cloudflarestorage.com"
+    key_id = settings.r2_access_key_id.strip()
+    secret = settings.r2_secret_access_key.strip()
+    bucket = settings.r2_bucket.strip()
+    if not endpoint or not key_id or not secret or not bucket:
+        raise SpeechError("R2 is not configured")
+    return endpoint, key_id, secret, bucket
+
+
+def _client(endpoint: str, key_id: str, secret: str) -> object:
+    import boto3
+    from botocore.config import Config
+
+    return boto3.client(
+        "s3",
+        endpoint_url=endpoint,
+        aws_access_key_id=key_id,
+        aws_secret_access_key=secret,
+        region_name="auto",
+        config=Config(signature_version="s3v4"),
+    )

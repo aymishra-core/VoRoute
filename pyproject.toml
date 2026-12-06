@@ -14,6 +14,7 @@ dependencies = [
     "pydantic-settings==2.15.0",
     "python-dotenv==1.2.4",
     "httpx==0.28.1",
+    "boto3==1.44.19",
     "phonenumbers==9.0.41",
     "twilio==9.11.2",
     "websockets==15.0.1",

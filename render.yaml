@@ -1,7 +1,6 @@
-# Single instance only. Job rows live in the database. The in-flight media
-# stream and the MP3 still live in this process, so more than one instance
-# would split Twilio's websocket from the process that placed the call.
-# Do not add a scaling block.
+# Single instance only. The MP3 is in R2. The in-flight media stream still
+# lives in the process that accepted the websocket.
+# Do not add a scaling block. numInstances stays 1.
 # After the first deploy, set PUBLIC_BASE_URL in the Render dashboard to the
 # live Render URL (the onrender.com host this service is given).
 services:
@@ -26,6 +25,16 @@ services:
       - key: DEEPGRAM_API_KEY
         sync: false
       - key: PUBLIC_BASE_URL
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_ENDPOINT
         sync: false
       - key: VOROUTE_API_KEY
         sync: false

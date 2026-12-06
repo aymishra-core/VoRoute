@@ -21,6 +21,20 @@ from voroute.voline.provider import TwilioProvider, set_provider
 client = TestClient(app)
 
 
+class _MemoryAudio:
+    def __init__(self) -> None:
+        self.objects: dict[str, bytes] = {}
+
+    def put(self, key: str, body: bytes) -> None:
+        self.objects[key] = body
+
+    def exists(self, key: str) -> bool:
+        return key in self.objects
+
+    def signed_url(self, key: str) -> str:
+        return f"https://signed.test/{key}?X-Amz-Expires=900"
+
+
 def _order() -> Order:
     return Order(
         order_id="ORD-1001",
@@ -142,14 +156,13 @@ def test_twiml_endpoint_speaks_the_hinglish_script(
     _listen_tail(root, job.job_id)
 
 
-def test_twiml_plays_elevenlabs_audio(
-    monkeypatch: pytest.MonkeyPatch, tmp_path
-) -> None:
+def test_twiml_plays_elevenlabs_audio(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "elevenlabs_api_key", "test-key")
     monkeypatch.setattr(settings, "elevenlabs_voice_id", "EQUOIWLnCLlSTuJ0h49o")
     monkeypatch.setattr(settings, "deepgram_api_key", "dg-test")
     monkeypatch.setattr(settings, "public_base_url", "https://calls.test")
-    monkeypatch.setattr(speech, "AUDIO_DIR", tmp_path)
+    store = _MemoryAudio()
+    monkeypatch.setattr(speech, "_store", store)
 
     def fake_post(url: str, **kwargs: object) -> MagicMock:
         assert url.endswith("/EQUOIWLnCLlSTuJ0h49o")
@@ -172,13 +185,13 @@ def test_twiml_plays_elevenlabs_audio(
     root = ET.fromstring(response.text)
     play = root.find("Play")
     assert play is not None
-    assert play.text == f"https://calls.test/audio/{job.job_id}.mp3"
+    assert play.text == store.signed_url(f"audio/{job.job_id}.mp3")
+    assert not play.text.startswith("https://calls.test/audio/")
     assert root.find("Say") is None
     _listen_tail(root, job.job_id)
-    audio = client.get(f"/audio/{job.job_id}.mp3")
-    assert audio.status_code == 200
-    assert audio.headers["content-type"].startswith("audio/mpeg")
-    assert audio.content == b"ID3fake-mp3"
+    audio = client.get(f"/audio/{job.job_id}.mp3", follow_redirects=False)
+    assert audio.status_code == 302
+    assert audio.headers["location"] == play.text
 
 
 def test_twiml_falls_back_to_say_when_elevenlabs_fails(
@@ -370,12 +383,13 @@ def test_listen_result_records_speech_and_hangs_up(
 
 
 def test_confirmed_close_plays_a_separate_elevenlabs_clip(
-    monkeypatch: pytest.MonkeyPatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(settings, "elevenlabs_api_key", "test-key")
     monkeypatch.setattr(settings, "elevenlabs_voice_id", "EQUOIWLnCLlSTuJ0h49o")
     monkeypatch.setattr(settings, "public_base_url", "https://calls.test")
-    monkeypatch.setattr(speech, "AUDIO_DIR", tmp_path)
+    store = _MemoryAudio()
+    monkeypatch.setattr(speech, "_store", store)
 
     def fake_post(url: str, **kwargs: object) -> MagicMock:
         assert url.endswith("/EQUOIWLnCLlSTuJ0h49o")
@@ -398,13 +412,16 @@ def test_confirmed_close_plays_a_separate_elevenlabs_clip(
     root = ET.fromstring(response.text)
     play = root.find("Play")
     assert play is not None
-    assert play.text == f"https://calls.test/audio/{job.job_id}/close.mp3"
+    assert play.text == store.signed_url(f"audio/{job.job_id}-close.mp3")
+    assert not play.text.startswith("https://calls.test/audio/")
     assert root.find("Say") is None
     assert root.find("Hangup") is not None
-    audio = client.get(f"/audio/{job.job_id}/close.mp3")
-    assert audio.status_code == 200
-    assert audio.content == b"ID3close"
-    assert client.get(f"/audio/{job.job_id}.mp3").status_code == 404
+    audio = client.get(f"/audio/{job.job_id}/close.mp3", follow_redirects=False)
+    assert audio.status_code == 302
+    assert audio.headers["location"] == play.text
+    assert f"audio/{job.job_id}.mp3" not in store.objects
+    missing = client.get(f"/audio/{job.job_id}.mp3", follow_redirects=False)
+    assert missing.status_code == 404
 
 
 def test_listen_result_offers_keypad_when_speech_is_unclear(

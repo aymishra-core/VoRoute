@@ -19,6 +19,11 @@ class Settings(BaseSettings):
     # On unless a deployment sets this false. Tests turn it off; production does not.
     twilio_validate_signature: bool = True
     public_base_url: str = ""
+    r2_account_id: str = ""
+    r2_access_key_id: str = ""
+    r2_secret_access_key: str = ""
+    r2_bucket: str = ""
+    r2_endpoint: str = ""
     voroute_api_key: str = ""
     tick_token: str = ""
     database_url: str = "sqlite:///voroute.db"

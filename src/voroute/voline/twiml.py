@@ -5,7 +5,7 @@ import re
 from urllib.parse import parse_qs
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import RedirectResponse, Response
 
 from voroute.config import settings
 from voroute.voflow.dispatcher import (
@@ -20,7 +20,13 @@ from voroute.voflow.dispatcher import (
 from voroute.voflow.script import build_closing
 from voroute.voline.provider import update_call_twiml
 from voroute.voline.signature import require_twilio_signature
-from voroute.voline.speech import SpeechError, audio_path, synthesize
+from voroute.voline.speech import (
+    SpeechError,
+    object_key,
+    redirect_target,
+    signed_play_url,
+    synthesize,
+)
 
 logger = logging.getLogger("voroute.voline")
 
@@ -70,12 +76,16 @@ def render_close(job_id: str) -> str:
     response = _voice_response()
     try:
         synthesize(job.job_id, line, clip="close")
+        play_url = signed_play_url(job.job_id, clip="close")
     except SpeechError as exc:
         logger.info("job_id=%s voice=say-fallback reason=%s", job.job_id, exc)
         response.say(line, voice=SAY_VOICE, language=SAY_LANGUAGE)
     else:
-        play_url = f"{_https_base()}/audio/{job.job_id}/close.mp3"
-        logger.info("job_id=%s voice=elevenlabs close=%s", job.job_id, play_url)
+        logger.info(
+            "job_id=%s voice=elevenlabs close=%s",
+            job.job_id,
+            object_key(job.job_id, "close"),
+        )
         response.play(play_url)
     response.hangup()
     return str(response)
@@ -154,12 +164,14 @@ async def confirmation_twiml(job_id: str, request: Request) -> Response:
         return Response(content=render_hangup(), media_type="application/xml")
     try:
         synthesize(job.job_id, job.script)
+        play_url = signed_play_url(job.job_id)
     except SpeechError as exc:
         logger.info("job_id=%s voice=say-fallback reason=%s", job.job_id, exc)
         xml = render_say(job.script, job.job_id)
     else:
-        play_url = f"{_https_base()}/audio/{job.job_id}.mp3"
-        logger.info("job_id=%s voice=elevenlabs play=%s", job.job_id, play_url)
+        logger.info(
+            "job_id=%s voice=elevenlabs play=%s", job.job_id, object_key(job.job_id)
+        )
         xml = render_play(play_url, job.job_id)
     return Response(content=xml, media_type="application/xml")
 
@@ -234,23 +246,23 @@ async def stream_status(job_id: str, request: Request) -> Response:
 
 
 @router.get("/audio/{job_id}.mp3")
-def confirmation_audio(job_id: str) -> FileResponse:
-    if _JOB_ID.fullmatch(job_id) is None:
-        raise HTTPException(status_code=404, detail="audio not found")
-    path = audio_path(job_id)
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail="audio not found")
-    return FileResponse(path, media_type="audio/mpeg")
+def confirmation_audio(job_id: str) -> RedirectResponse:
+    # Compatibility for TwiML generated before Play used a signed R2 URL.
+    return _audio_redirect(job_id, "")
 
 
 @router.get("/audio/{job_id}/close.mp3")
-def closing_audio(job_id: str) -> FileResponse:
+def closing_audio(job_id: str) -> RedirectResponse:
+    return _audio_redirect(job_id, "close")
+
+
+def _audio_redirect(job_id: str, clip: str) -> RedirectResponse:
     if _JOB_ID.fullmatch(job_id) is None:
         raise HTTPException(status_code=404, detail="audio not found")
-    path = audio_path(job_id, "close")
-    if not path.is_file():
+    target = redirect_target(job_id, clip)
+    if target is None:
         raise HTTPException(status_code=404, detail="audio not found")
-    return FileResponse(path, media_type="audio/mpeg")
+    return RedirectResponse(target, status_code=302)
 
 
 async def _amd_fields(request: Request) -> tuple[str, str]:

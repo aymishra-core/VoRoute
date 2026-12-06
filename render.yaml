@@ -35,3 +35,24 @@ services:
         sync: false
       - key: TICK_TOKEN
         sync: false
+
+  # Render has no free cron plan. This service bills by the second on
+  # 0.5c-512mb, with a $1 monthly minimum. Do not set plan: free.
+  - type: cron
+    name: voroute-tick
+    runtime: python
+    plan: 0.5c-512mb
+    schedule: "*/5 * * * *"
+    buildCommand: "true"
+    startCommand: bash -c 'curl --fail --silent --show-error -X POST "${PUBLIC_BASE_URL%/}/tasks/tick" -H "Authorization: Bearer $TICK_TOKEN"'
+    envVars:
+      - key: TICK_TOKEN
+        fromService:
+          name: voroute
+          type: web
+          envVarKey: TICK_TOKEN
+      - key: PUBLIC_BASE_URL
+        fromService:
+          name: voroute
+          type: web
+          envVarKey: PUBLIC_BASE_URL

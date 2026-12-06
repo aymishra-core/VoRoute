@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
     twilio_from_number: str = ""
+    # On unless a deployment sets this false. Tests turn it off; production does not.
+    twilio_validate_signature: bool = True
     public_base_url: str = ""
     voroute_api_key: str = ""
     tick_token: str = ""

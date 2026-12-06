@@ -12,6 +12,7 @@ from fastapi import APIRouter, WebSocket
 
 from voroute.config import settings
 from voroute.voflow.dispatcher import get_job, note_speech
+from voroute.voline.signature import reject_twilio_websocket, websocket_signature_ok
 from voroute.vowrap.classify import classify
 
 logger = logging.getLogger("voroute.voline")
@@ -106,6 +107,13 @@ def absorb_deepgram(
 
 @router.websocket("/voice/stream/{job_id}")
 async def confirmation_stream(websocket: WebSocket, job_id: str) -> None:
+    # Twilio signs the HTTP upgrade (X-Twilio-Signature over the public wss URL,
+    # including a trailing-slash variant it documents for voice WSS). Media
+    # frames after accept are not signed. A bad handshake is HTTP 403 when the
+    # server supports denial, otherwise close 1008 before any audio is read.
+    if not websocket_signature_ok(websocket):
+        await reject_twilio_websocket(websocket)
+        return
     if get_job(job_id) is None:
         await websocket.close(code=1008)
         return

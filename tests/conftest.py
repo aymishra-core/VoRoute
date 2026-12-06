@@ -28,6 +28,7 @@ def stub_telephony() -> object:
 def sqlite_database(tmp_path, monkeypatch: pytest.MonkeyPatch) -> object:
     monkeypatch.setattr(settings, "database_url", f"sqlite:///{tmp_path}/voroute.db")
     monkeypatch.setattr(settings, "voroute_api_key", "test-key")
+    monkeypatch.setattr(settings, "twilio_validate_signature", False)
     reset_database()
     prepare_database()
     yield

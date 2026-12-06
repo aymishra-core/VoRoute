@@ -4,7 +4,7 @@ import logging
 import re
 from urllib.parse import parse_qs
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 
 from voroute.config import settings
@@ -19,6 +19,7 @@ from voroute.voflow.dispatcher import (
 )
 from voroute.voflow.script import build_closing
 from voroute.voline.provider import update_call_twiml
+from voroute.voline.signature import require_twilio_signature
 from voroute.voline.speech import SpeechError, audio_path, synthesize
 
 logger = logging.getLogger("voroute.voline")
@@ -133,7 +134,11 @@ def _xml(action: AfterListen, job_id: str) -> Response:
     return Response(content=body, media_type="application/xml")
 
 
-@router.api_route("/voice/twiml/{job_id}", methods=["GET", "POST"])
+@router.api_route(
+    "/voice/twiml/{job_id}",
+    methods=["GET", "POST"],
+    dependencies=[Depends(require_twilio_signature)],
+)
 async def confirmation_twiml(job_id: str, request: Request) -> Response:
     job = get_job(job_id)
     if job is None:
@@ -159,7 +164,11 @@ async def confirmation_twiml(job_id: str, request: Request) -> Response:
     return Response(content=xml, media_type="application/xml")
 
 
-@router.api_route("/voice/listen-result/{job_id}", methods=["GET", "POST"])
+@router.api_route(
+    "/voice/listen-result/{job_id}",
+    methods=["GET", "POST"],
+    dependencies=[Depends(require_twilio_signature)],
+)
 def listen_result(job_id: str) -> Response:
     action = apply_listen_result(job_id)
     if action is AfterListen.NONE:
@@ -167,7 +176,11 @@ def listen_result(job_id: str) -> Response:
     return _xml(action, job_id)
 
 
-@router.api_route("/voice/dtmf/{job_id}", methods=["GET", "POST"])
+@router.api_route(
+    "/voice/dtmf/{job_id}",
+    methods=["GET", "POST"],
+    dependencies=[Depends(require_twilio_signature)],
+)
 async def dtmf_result(job_id: str, request: Request) -> Response:
     form = await _form(request)
     action = apply_digits(job_id, form.get("Digits", ""))
@@ -176,7 +189,10 @@ async def dtmf_result(job_id: str, request: Request) -> Response:
     return _xml(action, job_id)
 
 
-@router.post("/voice/call-status/{job_id}")
+@router.post(
+    "/voice/call-status/{job_id}",
+    dependencies=[Depends(require_twilio_signature)],
+)
 async def call_status(job_id: str, request: Request) -> Response:
     form = await _form(request)
     status = form.get("CallStatus", "")
@@ -186,7 +202,10 @@ async def call_status(job_id: str, request: Request) -> Response:
     return Response(status_code=204)
 
 
-@router.post("/voice/stream-status/{job_id}")
+@router.post(
+    "/voice/stream-status/{job_id}",
+    dependencies=[Depends(require_twilio_signature)],
+)
 async def stream_status(job_id: str, request: Request) -> Response:
     form = await _form(request)
     if form.get("StreamEvent") != "stream-error":

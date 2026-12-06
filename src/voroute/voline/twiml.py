@@ -35,6 +35,15 @@ router = APIRouter()
 SAY_VOICE = "Polly.Aditi"
 SAY_LANGUAGE = "hi-IN"
 KEYPAD_PROMPT = "confirm ke liye 1 dabayein, cancel ke liye 2"
+# Positive AMD results only. unknown is a real person often enough that
+# hanging up on it skips the greeting. human is left on the confirm flow.
+_CONFIRMED_MACHINE = {
+    "machine_start",
+    "machine_end_beep",
+    "machine_end_silence",
+    "machine_end_other",
+    "fax",
+}
 
 _JOB_ID = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
@@ -149,19 +158,10 @@ def _xml(action: AfterListen, job_id: str) -> Response:
     methods=["GET", "POST"],
     dependencies=[Depends(require_twilio_signature)],
 )
-async def confirmation_twiml(job_id: str, request: Request) -> Response:
+async def confirmation_twiml(job_id: str) -> Response:
     job = get_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="job not found")
-    answered_by, call_sid = await _amd_fields(request)
-    if answered_by not in {"", "human"}:
-        apply_call_ended(job.job_id, "no-answer", call_sid)
-        logger.info(
-            "job_id=%s voice=machine answered_by=%s",
-            job.job_id,
-            answered_by,
-        )
-        return Response(content=render_hangup(), media_type="application/xml")
     try:
         synthesize(job.job_id, job.script)
         play_url = signed_play_url(job.job_id)
@@ -174,6 +174,38 @@ async def confirmation_twiml(job_id: str, request: Request) -> Response:
         )
         xml = render_play(play_url, job.job_id)
     return Response(content=xml, media_type="application/xml")
+
+
+@router.post(
+    "/voice/amd-status/{job_id}",
+    dependencies=[Depends(require_twilio_signature)],
+)
+async def amd_status(job_id: str, request: Request) -> Response:
+    """Async AMD result. Hang up only a positively identified machine."""
+
+    answered_by, call_sid = await _amd_fields(request)
+    if answered_by not in _CONFIRMED_MACHINE:
+        logger.info(
+            "job_id=%s voice=amd answered_by=%s",
+            job_id,
+            answered_by or "n/a",
+        )
+        return Response(status_code=204)
+    job = get_job(job_id)
+    if (
+        job is None
+        or job.status.value != "CALLING"
+        or not call_sid
+        or job.call_sid != call_sid
+    ):
+        return Response(status_code=204)
+    apply_call_ended(job.job_id, "no-answer", call_sid)
+    logger.info("job_id=%s voice=machine answered_by=%s", job.job_id, answered_by)
+    try:
+        update_call_twiml(call_sid, render_hangup())
+    except Exception as exc:
+        logger.info("job_id=%s voice=machine update-failed reason=%s", job.job_id, exc)
+    return Response(status_code=204)
 
 
 @router.api_route(

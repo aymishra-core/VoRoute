@@ -38,7 +38,12 @@ class TwilioProvider:
             status_callback=f"{base}/voice/call-status/{job.job_id}",
             status_callback_method="POST",
             status_callback_event=["completed"],
+            # Async so the greeting starts at answer. The SDK forwards this
+            # string as-is; Twilio's form value is "true", not a Python bool.
             machine_detection="Enable",
+            async_amd="true",
+            async_amd_status_callback=f"{base}/voice/amd-status/{job.job_id}",
+            async_amd_status_callback_method="POST",
         )
         return str(call.sid)
 

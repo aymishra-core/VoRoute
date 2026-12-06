@@ -76,6 +76,9 @@ def test_place_call_builds_twilio_params(monkeypatch: pytest.MonkeyPatch) -> Non
         status_callback_method="POST",
         status_callback_event=["completed"],
         machine_detection="Enable",
+        async_amd="true",
+        async_amd_status_callback=f"https://calls.test/voice/amd-status/{job.job_id}",
+        async_amd_status_callback_method="POST",
     )
 
 
@@ -109,6 +112,9 @@ def test_enqueue_moves_job_from_pending_to_calling(
         status_callback_method="POST",
         status_callback_event=["completed"],
         machine_detection="Enable",
+        async_amd="true",
+        async_amd_status_callback=f"https://calls.test/voice/amd-status/{job.job_id}",
+        async_amd_status_callback_method="POST",
     )
 
 
@@ -251,7 +257,11 @@ def test_missing_deepgram_key_skips_stream_and_offers_keypad(
 
 @pytest.mark.parametrize(
     "payload",
-    [{}, {"AnsweredBy": "human", "CallSid": "CA_TEST"}],
+    [
+        {},
+        {"AnsweredBy": "human", "CallSid": "CA_TEST"},
+        {"AnsweredBy": "unknown", "CallSid": "CA_TEST"},
+    ],
 )
 def test_a_human_or_absent_amd_result_plays_the_greeting(
     payload: dict[str, str], monkeypatch: pytest.MonkeyPatch
@@ -276,32 +286,64 @@ def test_a_human_or_absent_amd_result_plays_the_greeting(
     assert stored.status is not JobStatus.CONFIRMED
 
 
-@pytest.mark.parametrize("answered_by", ["machine_start", "fax", "unknown", "other"])
-def test_a_machine_answer_hangs_up_and_schedules_a_retry(
+def test_unknown_amd_callback_leaves_the_call_in_progress(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "public_base_url", "https://calls.test")
+    updated: list[str] = []
+
+    def fake_update(call_sid: str, twiml: str) -> None:
+        updated.append(call_sid)
+
+    monkeypatch.setattr("voroute.voline.twiml.update_call_twiml", fake_update)
+    job = enqueue(_order())
+
+    response = client.post(
+        f"/voice/amd-status/{job.job_id}",
+        data={"AnsweredBy": "unknown", "CallSid": "CA_TEST"},
+    )
+
+    assert response.status_code == 204
+    assert updated == []
+    stored = get_job(job.job_id)
+    assert stored is not None
+    assert stored.status is JobStatus.CALLING
+    assert stored.status is not JobStatus.CONFIRMED
+    assert stored.next_attempt_at is None
+
+
+@pytest.mark.parametrize(
+    "answered_by",
+    ["machine_start", "machine_end_beep", "machine_end_silence", "machine_end_other", "fax"],
+)
+def test_a_confirmed_machine_hangs_up_and_schedules_a_retry(
     answered_by: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(settings, "elevenlabs_api_key", "test-key")
     monkeypatch.setattr(settings, "public_base_url", "https://calls.test")
+    hung_up: list[str] = []
+
+    def fake_update(call_sid: str, twiml: str) -> None:
+        hung_up.append(twiml)
 
     def fail_synthesis(*_args: object, **_kwargs: object) -> MagicMock:
-        raise AssertionError("a machine answer must not synthesize audio")
+        raise AssertionError("a machine callback must not synthesize audio")
 
+    monkeypatch.setattr("voroute.voline.twiml.update_call_twiml", fake_update)
     monkeypatch.setattr(speech.httpx, "post", fail_synthesis)
     job = enqueue(_order())
 
     response = client.post(
-        f"/voice/twiml/{job.job_id}",
+        f"/voice/amd-status/{job.job_id}",
         data={"AnsweredBy": answered_by, "CallSid": "CA_TEST"},
     )
 
-    assert response.status_code == 200
-    root = ET.fromstring(response.text)
-    assert root.find("Hangup") is not None
-    assert root.find("Play") is None
-    assert root.find("Say") is None
-    assert root.find("Gather") is None
-    assert root.find("Connect") is None
-    assert "Namaste" not in response.text
+    assert response.status_code == 204
+    assert len(hung_up) == 1
+    hangup = ET.fromstring(hung_up[0])
+    assert hangup.find("Hangup") is not None
+    assert hangup.find("Play") is None
+    assert hangup.find("Say") is None
     stored = get_job(job.job_id)
     assert stored is not None
     assert stored.status is JobStatus.PENDING
@@ -329,6 +371,9 @@ def test_a_machine_answer_settles_unclear_when_retries_are_used_up(
 
     monkeypatch.setattr(settings, "elevenlabs_api_key", "")
     monkeypatch.setattr(settings, "public_base_url", "https://calls.test")
+    monkeypatch.setattr(
+        "voroute.voline.twiml.update_call_twiml", lambda *_args, **_kwargs: None
+    )
     job = enqueue(_order())
     session = session_factory()()
     session.execute(
@@ -338,15 +383,11 @@ def test_a_machine_answer_settles_unclear_when_retries_are_used_up(
     session.close()
 
     response = client.post(
-        f"/voice/twiml/{job.job_id}",
-        data={"AnsweredBy": "machine_start", "CallSid": "CA_TEST"},
+        f"/voice/amd-status/{job.job_id}",
+        data={"AnsweredBy": "machine_end_beep", "CallSid": "CA_TEST"},
     )
 
-    assert response.status_code == 200
-    root = ET.fromstring(response.text)
-    assert root.find("Hangup") is not None
-    assert root.find("Say") is None
-    assert root.find("Play") is None
+    assert response.status_code == 204
     stored = get_job(job.job_id)
     assert stored is not None
     assert stored.status is JobStatus.UNCLEAR

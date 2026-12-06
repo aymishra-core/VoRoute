@@ -22,6 +22,7 @@ _VOICE = (
     f"/voice/dtmf/{JOB_ID}",
     f"/voice/call-status/{JOB_ID}",
     f"/voice/stream-status/{JOB_ID}",
+    f"/voice/amd-status/{JOB_ID}",
 )
 
 

@@ -379,18 +379,29 @@ def test_get_logout_redirects_to_login_with_or_without_a_session(
     assert _signup(client).status_code == 200
     cookie = client.cookies.get("voroute_session")
     assert cookie is not None
-    user_id = _read_session(cookie)["user_id"]
+    assert "user_id" in _read_session(cookie)
     logged_in = client.get("/logout", follow_redirects=False)
     assert logged_in.status_code == 303
     assert logged_in.headers["location"].endswith("/login")
     assert "application/json" not in logged_in.headers.get("content-type", "")
     assert logged_in.text == ""
-    stayed = client.cookies.get("voroute_session")
-    assert stayed is not None
-    assert _read_session(stayed)["user_id"] == user_id
     board = client.get("/app", follow_redirects=False)
-    assert board.status_code == 200
-    assert "Dashboard" in board.text
+    assert board.status_code == 302
+    assert board.headers["location"].endswith("/login")
+    assert "Dashboard" not in board.text
+
+
+def test_get_logout_clears_the_session(client: TestClient) -> None:
+    assert _signup(client).status_code == 200
+    cookie = client.cookies.get("voroute_session")
+    assert cookie is not None
+    assert "user_id" in _read_session(cookie)
+    response = client.get("/logout", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"].endswith("/login")
+    home = client.get("/app", follow_redirects=False)
+    assert home.status_code == 302
+    assert home.headers["location"].endswith("/login")
 
 
 def test_logged_out_app_redirects_to_login_not_json(client: TestClient) -> None:

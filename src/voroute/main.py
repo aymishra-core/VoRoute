@@ -298,7 +298,8 @@ def _routes(application: FastAPI) -> None:
         return RedirectResponse("/app", status_code=303)
 
     @application.get("/logout", response_model=None)
-    def show_logout() -> RedirectResponse:
+    def show_logout(request: Request) -> RedirectResponse:
+        request.session.clear()
         return RedirectResponse("/login", status_code=303)
 
     @application.get("/app/regenerate-token", response_model=None)

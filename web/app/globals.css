@@ -56,6 +56,17 @@ h1 { max-width: 680px; margin: 21px 0 22px; font-size: clamp(52px, 7vw, 84px); l
 .pilot-contact span { color: var(--cyan); letter-spacing: .13em; font: 10px 'Courier New', monospace; }
 .pilot-contact a { color: var(--text); font: 20px/1.45 'Courier New', monospace; user-select: text; }
 .pilot-contact a:hover { color: var(--cyan); }
+.legal { max-width: 680px; padding: 64px 0 120px; }
+
+.legal h1 { max-width: none; }
+
+.legal h2 { margin: 42px 0 10px; font-size: 22px; font-weight: 500; letter-spacing: -.03em; }
+
+.legal p { margin: 0 0 16px; color: var(--muted); font-size: 16px; line-height: 1.7; }
+
+.legal a { color: var(--text); }
+
+.legal a:hover { color: var(--cyan); }
 @media (max-width: 800px) {
   .step-grid.cols-3, .why-grid { grid-template-columns: 1fr; }
   .pilot-hero { padding: 56px 0 20px; text-align: center; }

@@ -29,6 +29,11 @@ def sqlite_database(tmp_path, monkeypatch: pytest.MonkeyPatch) -> object:
     monkeypatch.setattr(settings, "database_url", f"sqlite:///{tmp_path}/voroute.db")
     monkeypatch.setattr(settings, "voroute_api_key", "test-key")
     monkeypatch.setattr(settings, "twilio_validate_signature", False)
+    # The suite runs at any hour. A full day keeps existing dials immediate.
+    # Calling-hours tests set 09:00–20:00 themselves.
+    monkeypatch.setattr(settings, "calling_hours_start", 0)
+    monkeypatch.setattr(settings, "calling_hours_end", 24)
+    monkeypatch.setattr(settings, "calling_tz", "Asia/Kolkata")
     reset_database()
     prepare_database()
     yield

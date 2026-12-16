@@ -4,7 +4,9 @@ import logging
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import NamedTuple
+from zoneinfo import ZoneInfo
 
+from voroute.config import settings
 from voroute.models import Order
 from voroute.store import (
     DuplicateOrder,
@@ -52,6 +54,7 @@ def get_job(job_id: str) -> ConfirmationJob | None:
     return fetch_job(job_id)
 
 
+
 def enqueue(order: Order, merchant_id: str | None = None) -> ConfirmationJob:
     owner = merchant_id or ensure_pilot_merchant()
     try:
@@ -70,6 +73,17 @@ def enqueue(order: Order, merchant_id: str | None = None) -> ConfirmationJob:
         job.attempt_count,
         job.max_attempts,
     )
+    moment = _clock(None)
+    if not _in_window(moment):
+        when = _next_open(moment)
+        locked_update(job.job_id, lambda current: _hold_for_hours(current, when))
+        logger.info(
+            "job_id=%s voice=hours-hold due=%s confirmation deferred until calling hours",
+            job.job_id,
+            when.isoformat(),
+        )
+        dispatch_due()
+        return fetch_job(job.job_id) or job
     try:
         call_id = place_call(order.phone, job)
     except Exception:
@@ -238,8 +252,8 @@ def _finish_attempt(job: ConfirmationJob, twilio_status: str, moment: datetime) 
     delay = _RETRY_DELAYS.get(next_count)
     ordered = job.ordered_at
     if delay is not None and ordered is not None and next_count < cap:
-        due = moment + delay
-        if due <= ordered + _CUTOFF:
+        due = _when_callable(moment + delay)
+        if due <= _callable_deadline(ordered):
             job.defer_retry(due)
             logger.info(
                 "job_id=%s retry scheduled attempt=%s of %s due=%s twilio=%s",
@@ -266,7 +280,10 @@ def _dial_due(job_id: str, moment: datetime) -> str:
             return "skip"
         if job.next_attempt_at > moment:
             return "skip"
-        if job.ordered_at is None or moment > job.ordered_at + _CUTOFF:
+        if not _in_window(moment):
+            job.next_attempt_at = _next_open(moment)
+            return "later"
+        if job.ordered_at is None or moment > _callable_deadline(job.ordered_at):
             job.transition(JobStatus.CALLING)
             job.next_attempt_at = None
             _settle_unclear(job)
@@ -311,6 +328,80 @@ def _recover_stuck(job_id: str, moment: datetime) -> None:
         _finish_attempt(job, "failed", moment)
 
     locked_update(job_id, _recover)
+
+
+def _hold_for_hours(job: ConfirmationJob, when: datetime) -> None:
+    """Leave a not-yet-dialed job PENDING until the window opens. This is not an attempt."""
+
+    if job.status is not JobStatus.PENDING:
+        return
+    job.next_attempt_at = when
+
+
+def _zone() -> ZoneInfo:
+    return ZoneInfo(settings.calling_tz)
+
+
+def _window_bounds(local: datetime) -> tuple[datetime, datetime]:
+    """[open, close) on the local calendar day of `local`. An end of 24 is midnight."""
+
+    open_at = local.replace(
+        hour=settings.calling_hours_start, minute=0, second=0, microsecond=0
+    )
+    end = settings.calling_hours_end
+    if end >= 24:
+        close_at = (open_at + timedelta(days=1)).replace(hour=0)
+    else:
+        close_at = local.replace(hour=end, minute=0, second=0, microsecond=0)
+    return open_at, close_at
+
+
+def _in_window(moment: datetime) -> bool:
+    local = moment.astimezone(_zone())
+    open_at, close_at = _window_bounds(local)
+    return open_at <= local < close_at
+
+
+def _next_open(moment: datetime) -> datetime:
+    """Next allowed dial instant in UTC. Before today's open, that is today; otherwise tomorrow."""
+
+    local = moment.astimezone(_zone())
+    open_at, close_at = _window_bounds(local)
+    if local < open_at:
+        return open_at.astimezone(timezone.utc)
+    if local < close_at:
+        return open_at.astimezone(timezone.utc)
+    return (open_at + timedelta(days=1)).astimezone(timezone.utc)
+
+
+def _when_callable(moment: datetime) -> datetime:
+    if _in_window(moment):
+        return moment.astimezone(timezone.utc)
+    return _next_open(moment)
+
+
+def _callable_deadline(ordered: datetime) -> datetime:
+    """Six hours of open calling time, not six wall-clock hours.
+
+    Time while the window is closed does not spend the budget. A 02:00 IST
+    order cannot be dialed until 09:00, so the deadline is 15:00 that morning
+    rather than 08:00. Settling UNCLEAR at dawn would drop the order before
+    anyone could be called. An order placed inside the window is unchanged:
+    noon still expires six hours later.
+    """
+
+    local = ordered.astimezone(_zone())
+    open_at, close_at = _window_bounds(local)
+    if local < open_at or local >= close_at:
+        local = _next_open(ordered).astimezone(_zone())
+    remaining = _CUTOFF
+    while True:
+        _, close_at = _window_bounds(local)
+        available = close_at - local
+        if remaining <= available:
+            return (local + remaining).astimezone(timezone.utc)
+        remaining -= available
+        local = _window_bounds(local + timedelta(days=1))[0]
 
 
 def _clock(now: datetime | None) -> datetime:

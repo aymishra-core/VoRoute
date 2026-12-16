@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     r2_endpoint: str = ""
     voroute_api_key: str = ""
     tick_token: str = ""
+    # Inclusive start, exclusive end, in calling_tz. 09:00–20:00 IST by default.
+    calling_hours_start: int = 9
+    calling_hours_end: int = 20
+    calling_tz: str = "Asia/Kolkata"
     database_url: str = "sqlite:///voroute.db"
     session_secret: str
 

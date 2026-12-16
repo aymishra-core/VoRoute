@@ -41,13 +41,12 @@ export default function PilotPage() {
         <a href="/" className="wordmark"><Mark />Vo<span>Route</span></a>
         <div className={`nav-links ${menuOpen ? 'open' : ''}`}>
           <a href="/#how" onClick={() => setMenuOpen(false)}>How it works</a>
-          <a href="/#outcomes" onClick={() => setMenuOpen(false)}>Outcomes</a>
           <a href="/#why" onClick={() => setMenuOpen(false)}>Why VoRoute</a>
-          <a href="#contact" className="mobile-cta" onClick={() => setMenuOpen(false)}>Get a free pilot <ArrowRight size={15} /></a>
+          <a href="#start" className="mobile-cta" onClick={() => setMenuOpen(false)}>Get a free pilot <ArrowRight size={15} /></a>
         </div>
         <div className="nav-actions">
           <a href="https://voroute.onrender.com/login" target="_blank" rel="noopener noreferrer" className="login">Log in</a>
-          <a href="#contact" className="button button-small">Get a free pilot <ArrowRight size={15} /></a>
+          <a href="#start" className="button button-small">Get a free pilot <ArrowRight size={15} /></a>
           <button className="menu-button" aria-label="Toggle navigation" onClick={() => setMenuOpen(!menuOpen)}><Menu size={20} /></button>
         </div>
       </nav>
@@ -59,7 +58,7 @@ export default function PilotPage() {
             <h1>Run a free<br /><em>VoRoute pilot.</em></h1>
             <p className="hero-sub">See exactly how many of your COD orders would have flaked — before you ship them. No integration, no commitment, no cost.</p>
             <div className="hero-actions">
-              <a href="#contact" className="button">Get a free pilot <ArrowRight size={17} /></a>
+              <a href="#start" className="button">Get a free pilot <ArrowRight size={17} /></a>
             </div>
           </Reveal>
         </div>
@@ -111,12 +110,13 @@ export default function PilotPage() {
         <Reveal className="section-intro centered">
           <div className="eyebrow"><span className="eyebrow-line" /> WHO IT&apos;S FOR</div>
           <h2>Indian D2C,<br /><span>with real COD volume.</span></h2>
-          <p className="pilot-fit">Indian D2C brands doing <strong>50+ COD orders/day</strong> with meaningful RTO. Under ~20 COD orders/day, we&apos;ll tell you honestly to wait.</p>
+          <p className="pilot-fit">Indian D2C brands with <strong>meaningful COD volume (roughly 30+ orders/day)</strong> and meaningful RTO. Under ~20 COD orders/day, we&apos;ll tell you honestly to wait.</p>
         </Reveal>
       </section>
 
-      <section id="contact" className="final-cta wrap">
+      <section className="final-cta wrap">
         <Reveal>
+          <div id="start">
           <div className="cta-glow" />
           <div className="eyebrow"><span className="eyebrow-line" /> START HERE</div>
           <h2>Send the CSV.<br /><span>We&apos;ll take it from there.</span></h2>
@@ -124,6 +124,8 @@ export default function PilotPage() {
             <p><span>EMAIL</span><a href="mailto:support@voroute.com">support@voroute.com</a></p>
             <p><span>INSTAGRAM</span><a href="https://instagram.com/voroute" target="_blank" rel="noopener noreferrer">@voroute</a></p>
             <p><span>LINKEDIN</span><a href="https://linkedin.com/in/aymishra01" target="_blank" rel="noopener noreferrer">linkedin.com/in/aymishra01</a></p>
+            <p><span>PRIVACY</span><a href="/privacy">How a customer&apos;s name and number are used</a></p>
+          </div>
           </div>
         </Reveal>
       </section>

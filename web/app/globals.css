@@ -9,7 +9,7 @@
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--bg); color: var(--text); font-family: Arial, Helvetica, sans-serif; }
 a { color: inherit; text-decoration: none; }
-.site-shell { overflow: hidden; position: relative; min-height: 100vh; background: radial-gradient(circle at 74% 10%, rgba(66,99,235,.12), transparent 28rem), var(--bg); }
+.site-shell { overflow-x: hidden; position: relative; min-height: 100vh; background: radial-gradient(circle at 74% 10%, rgba(66,99,235,.12), transparent 28rem), var(--bg); }
 .wrap { position: relative; z-index: 1; width: min(1120px, calc(100% - 48px)); margin: auto; }
 .nav { display: flex; height: 82px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
 .wordmark { display: inline-flex; align-items: center; gap: 8px; font: 600 22px/1 'Courier New', monospace; letter-spacing: -.08em; } .wordmark svg { display: block; flex: none; } .wordmark span { color: var(--indigo); }
@@ -56,16 +56,12 @@ h1 { max-width: 680px; margin: 21px 0 22px; font-size: clamp(52px, 7vw, 84px); l
 .pilot-contact span { color: var(--cyan); letter-spacing: .13em; font: 10px 'Courier New', monospace; }
 .pilot-contact a { color: var(--text); font: 20px/1.45 'Courier New', monospace; user-select: text; }
 .pilot-contact a:hover { color: var(--cyan); }
+#start { scroll-margin-top: 24px; }
 .legal { max-width: 680px; padding: 64px 0 120px; }
-
 .legal h1 { max-width: none; }
-
 .legal h2 { margin: 42px 0 10px; font-size: 22px; font-weight: 500; letter-spacing: -.03em; }
-
 .legal p { margin: 0 0 16px; color: var(--muted); font-size: 16px; line-height: 1.7; }
-
 .legal a { color: var(--text); }
-
 .legal a:hover { color: var(--cyan); }
 @media (max-width: 800px) {
   .step-grid.cols-3, .why-grid { grid-template-columns: 1fr; }

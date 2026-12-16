@@ -18,6 +18,7 @@ class JobStatus(str, Enum):
     UNCLEAR = "UNCLEAR"
     FAILED = "FAILED"
     MAX_RETRIES = "MAX_RETRIES"
+    CANCELLED = "CANCELLED"
 
 
 class CapturePath(str, Enum):
@@ -27,9 +28,16 @@ class CapturePath(str, Enum):
 
 
 _OUTCOMES = {JobStatus.CONFIRMED, JobStatus.DECLINED, JobStatus.UNCLEAR}
+_ALREADY_FINAL = {
+    JobStatus.CONFIRMED,
+    JobStatus.DECLINED,
+    JobStatus.UNCLEAR,
+    JobStatus.FAILED,
+    JobStatus.MAX_RETRIES,
+}
 
 _TRANSITIONS: dict[JobStatus, set[JobStatus]] = {
-    JobStatus.PENDING: {JobStatus.CALLING, JobStatus.FAILED},
+    JobStatus.PENDING: {JobStatus.CALLING, JobStatus.FAILED, JobStatus.CANCELLED},
     JobStatus.CALLING: {
         JobStatus.CONFIRMED,
         JobStatus.DECLINED,
@@ -37,12 +45,14 @@ _TRANSITIONS: dict[JobStatus, set[JobStatus]] = {
         JobStatus.FAILED,
         JobStatus.MAX_RETRIES,
         JobStatus.PENDING,
+        JobStatus.CANCELLED,
     },
     JobStatus.FAILED: {JobStatus.PENDING},
     JobStatus.CONFIRMED: set(),
     JobStatus.DECLINED: set(),
     JobStatus.UNCLEAR: set(),
     JobStatus.MAX_RETRIES: set(),
+    JobStatus.CANCELLED: set(),
 }
 
 
@@ -138,6 +148,17 @@ class ConfirmationJob(BaseModel):
         self.capture_path = ""
         self.keypad_offered = False
         self.call_sid = ""
+
+    def cancel_dispatched(self) -> str:
+        """The order already shipped. Stop dialing. This is not a customer answer."""
+
+        if self.status is JobStatus.CANCELLED:
+            return "cancelled"
+        if self.status in _ALREADY_FINAL:
+            return "already_final"
+        self.next_attempt_at = None
+        self.transition(JobStatus.CANCELLED)
+        return "cancelled"
 
     def queue_retry(self) -> None:
         """Requeue a failed job. Refuses once attempt_count has reached max_attempts."""

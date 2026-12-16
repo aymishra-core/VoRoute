@@ -263,7 +263,7 @@ pre.example {
 
 .strip {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
   margin-top: 28px;
 }
@@ -300,6 +300,7 @@ pre.example {
 .stat-unclear b { color: var(--unclear); }
 .stat-progress b { color: var(--accent); }
 .stat-failed b { color: var(--failed); }
+.stat-cancelled b { color: var(--muted); }
 
 .table-wrap { margin-top: 22px; overflow-x: auto; }
 
@@ -356,6 +357,7 @@ table.sheet {
 .pill-scheduled,
 .pill-calling,
 .pill-pending { color: var(--accent); background: rgba(56, 189, 248, 0.14); }
+.pill-cancelled { color: var(--muted); background: rgba(154, 157, 176, 0.18); }
 
 .hint {
   display: block;
@@ -424,7 +426,6 @@ details.settings .button-primary { width: auto; }
 @media (max-width: 800px) {
   .wrap { padding: 0 16px; }
   .strip { grid-template-columns: 1fr 1fr; }
-  .stat-failed { grid-column: 1 / -1; }
   .fields div { grid-template-columns: 1fr; gap: 4px; }
   .token { flex-direction: column; align-items: stretch; }
   .top { align-items: center; }

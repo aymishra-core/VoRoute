@@ -47,6 +47,15 @@ class TwilioProvider:
         )
         return str(call.sid)
 
+    def cancel_call(self, call_sid: str) -> None:
+        """End a live call. Completed hangs up an answered call; canceled stops a ringing one."""
+
+        call = self._rest_client().calls(call_sid)
+        try:
+            call.update(status="completed")
+        except Exception:
+            call.update(status="canceled")
+
 
 _provider: TelephonyProvider | None = None
 
@@ -65,6 +74,17 @@ def set_provider(provider: TelephonyProvider | None) -> None:
 
 def place_call(to: str, job: ConfirmationJob) -> str:
     return get_provider().place_call(to, job)
+
+
+def cancel_call(call_sid: str) -> None:
+    """Hang up when the provider can. A stub with no cancel method leaves the call to finish."""
+
+    if not call_sid:
+        return
+    cancel = getattr(get_provider(), "cancel_call", None)
+    if cancel is None:
+        return
+    cancel(call_sid)
 
 
 def update_call_twiml(call_sid: str, twiml: str) -> None:

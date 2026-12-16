@@ -167,6 +167,7 @@ class MerchantCounts(NamedTuple):
     unclear: int
     in_progress: int
     failed: int
+    cancelled: int
 
 
 class OrderListItem(NamedTuple):
@@ -287,6 +288,7 @@ def _merchant_counts(session: Session, merchant_id: str) -> MerchantCounts:
         unclear=tally.get(JobStatus.UNCLEAR.value, 0),
         in_progress=sum(tally.get(status, 0) for status in _IN_PROGRESS),
         failed=sum(tally.get(status, 0) for status in _FAILED),
+        cancelled=tally.get(JobStatus.CANCELLED.value, 0),
     )
 
 
@@ -311,6 +313,24 @@ def _recent_orders(session: Session, merchant_id: str) -> list[OrderListItem]:
         if current is None or _job_rank(job) >= _job_rank(current):
             latest[job.order_id] = job
     return [_list_item(order, latest.get(order.id)) for order in orders]
+
+
+def job_id_for_merchant_order(merchant_id: str, external_order_id: str) -> str | None:
+    """The latest job for this merchant's store order id. Another merchant's id misses."""
+
+    with _session() as session:
+        order = session.scalar(
+            select(OrderRow).where(
+                OrderRow.merchant_id == merchant_id,
+                OrderRow.external_order_id == external_order_id,
+            )
+        )
+        if order is None:
+            return None
+        job = _latest_job(session, merchant_id, order.id)
+        if job is None:
+            return None
+        return job.id
 
 
 def _latest_job(session: Session, merchant_id: str, order_id: str) -> JobRow | None:

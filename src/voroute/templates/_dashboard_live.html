@@ -4,6 +4,7 @@
   <div class="stat stat-unclear"><b data-count="unclear">{{ dashboard.counts.unclear }}</b><span>Unclear</span></div>
   <div class="stat stat-progress"><b data-count="in_progress">{{ dashboard.counts.in_progress }}</b><span>In progress</span></div>
   <div class="stat stat-failed"><b data-count="failed">{{ dashboard.counts.failed }}</b><span>Failed</span></div>
+  <div class="stat stat-cancelled"><b data-count="cancelled">{{ dashboard.counts.cancelled }}</b><span>Cancelled</span></div>
 </div>
 {% if dashboard.decline_share is not none %}
 <p class="share">Decline share {{ "%.1f"|format(dashboard.decline_share * 100) }}%</p>

@@ -40,7 +40,7 @@ from voroute.store import (
     order_for_merchant,
 )
 from voroute.voflow import enqueue
-from voroute.voflow.dispatcher import PlaceFailed, dispatch_due
+from voroute.voflow.dispatcher import PlaceFailed, dispatch_due, mark_order_dispatched
 from voroute.voline.listen import router as listen_router
 from voroute.voline.twiml import router as voice_router
 
@@ -336,6 +336,15 @@ def _routes(application: FastAPI) -> None:
         except PlaceFailed:
             raise HTTPException(status_code=502, detail="call could not be placed") from None
         return {"status": "queued", "order_id": order.order_id}
+
+    @application.post("/orders/{external_order_id}/dispatched")
+    def order_dispatched(
+        external_order_id: str, merchant_id: str = Depends(require_api_key)
+    ) -> dict[str, str]:
+        result = mark_order_dispatched(merchant_id, external_order_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="order not found")
+        return result
 
     @application.post("/tasks/tick")
     def tick(authorization: str | None = Header(default=None)) -> dict[str, str | int]:

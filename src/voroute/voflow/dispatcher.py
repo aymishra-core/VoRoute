@@ -14,13 +14,14 @@ from voroute.store import (
     due_job_ids,
     ensure_pilot_merchant,
     fetch_job,
+    job_id_for_merchant_order,
     locked_update,
     mark_calling,
     mark_place_failed,
     stuck_calling_ids,
 )
 from voroute.voflow.job import CapturePath, ConfirmationJob, JobStatus
-from voroute.voline.provider import place_call
+from voroute.voline.provider import cancel_call, place_call
 
 logger = logging.getLogger("voroute.voflow")
 
@@ -53,6 +54,40 @@ class AfterListen(str, Enum):
 def get_job(job_id: str) -> ConfirmationJob | None:
     return fetch_job(job_id)
 
+
+def mark_order_dispatched(merchant_id: str, external_order_id: str) -> dict[str, str] | None:
+    """Stop confirmation because the order shipped. A recorded answer is left as it is."""
+
+    job_id = job_id_for_merchant_order(merchant_id, external_order_id)
+    if job_id is None:
+        return None
+    hung_up = ""
+
+    def _stop(job: ConfirmationJob) -> str:
+        nonlocal hung_up
+        outcome = job.cancel_dispatched()
+        if outcome == "cancelled" and job.call_sid:
+            hung_up = job.call_sid
+        return outcome
+
+    found = locked_update(job_id, _stop)
+    if found is None:
+        return None
+    outcome = str(found[0])
+    if hung_up:
+        # The row is already CANCELLED, so a later webhook cannot record an answer
+        # even when Twilio will not end the live call.
+        try:
+            cancel_call(hung_up)
+        except Exception:
+            logger.exception("job_id=%s voice=cancel-failed", job_id)
+    if outcome == "cancelled":
+        logger.info(
+            "order_id=%s job_id=%s status=CANCELLED confirmation stopped because the order shipped",
+            external_order_id,
+            job_id,
+        )
+    return {"status": outcome, "order_id": external_order_id}
 
 
 def enqueue(order: Order, merchant_id: str | None = None) -> ConfirmationJob:

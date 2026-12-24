@@ -33,6 +33,14 @@ class _Dials:
         return sid
 
 
+def test_default_calling_window_opens_at_nine_ist() -> None:
+    from voroute.config import Settings
+
+    assert Settings.model_fields["calling_hours_start"].default == 9
+    assert Settings.model_fields["calling_hours_end"].default == 20
+    assert Settings.model_fields["calling_tz"].default == "Asia/Kolkata"
+
+
 def _hours(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "calling_hours_start", 9)
     monkeypatch.setattr(settings, "calling_hours_end", 20)

@@ -63,7 +63,9 @@ def ensure_pilot_merchant() -> str:
         )
         if found is not None:
             return found.id
-        merchant = MerchantRow(id=str(uuid4()), name=PILOT_NAME, api_token_hash=digest)
+        merchant = MerchantRow(
+            id=str(uuid4()), name=PILOT_NAME, brand_name="", api_token_hash=digest
+        )
         session.add(merchant)
         session.commit()
         return merchant.id
@@ -78,7 +80,12 @@ def create_account(
     user_id = str(uuid4())
     with _session() as session:
         session.add(
-            MerchantRow(id=merchant_id, name=name, api_token_hash=api_token_hash)
+            MerchantRow(
+                id=merchant_id,
+                name=name,
+                brand_name=name,
+                api_token_hash=api_token_hash,
+            )
         )
         try:
             session.flush()
@@ -145,6 +152,28 @@ def replace_api_token_hash(merchant_id: str, api_token_hash: str) -> None:
             if "api_token_hash" in str(exc.orig) or "UNIQUE" in str(exc).upper():
                 raise DuplicateToken from exc
             raise
+
+
+def merchant_brand_name(merchant_id: str) -> str:
+    with _session() as session:
+        value = session.scalar(
+            select(MerchantRow.brand_name).where(MerchantRow.id == merchant_id)
+        )
+        return "" if value is None else str(value).strip()
+
+
+def set_merchant_brand_name(merchant_id: str, brand_name: str) -> None:
+    """Update the spoken brand. The shared pilot row is left alone."""
+
+    cleaned = brand_name.strip()
+    if len(cleaned) > 200 or cleaned == PILOT_NAME:
+        raise ValueError("brand name is invalid")
+    with _session() as session:
+        row = session.get(MerchantRow, merchant_id)
+        if row is None or row.name == PILOT_NAME:
+            raise ValueError("brand name is invalid")
+        row.brand_name = cleaned
+        session.commit()
 
 
 def merchant_api_token_hash(merchant_id: str) -> str | None:
@@ -406,7 +435,7 @@ def _job_detail(job: JobRow, order: OrderRow) -> JobDetail:
 
 
 def create_pending(merchant_id: str, order: Order) -> ConfirmationJob:
-    job = ConfirmationJob.from_order(order)
+    job = ConfirmationJob.from_order(order, merchant_brand_name(merchant_id))
     order_row = OrderRow(
         id=str(uuid4()),
         merchant_id=merchant_id,

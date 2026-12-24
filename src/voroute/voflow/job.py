@@ -82,13 +82,13 @@ class ConfirmationJob(BaseModel):
     updated_at: datetime | None = None
 
     @classmethod
-    def from_order(cls, order: Order) -> "ConfirmationJob":
+    def from_order(cls, order: Order, brand_name: str = "") -> "ConfirmationJob":
         return cls(
             order_id=order.order_id,
             customer_name=order.customer_name,
             phone=order.phone,
             amount=order.amount,
-            script=build_script(order),
+            script=build_script(order, brand_name),
         )
 
     def transition(self, status: JobStatus) -> None:

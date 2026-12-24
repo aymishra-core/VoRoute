@@ -421,7 +421,12 @@ details.settings summary {
   text-transform: uppercase;
 }
 
-details.settings .button-primary { width: auto; }
+details.settings form { margin-top: 16px; }
+
+details.settings .button-primary {
+  width: auto;
+  margin-top: 16px;
+}
 
 @media (max-width: 800px) {
   .wrap { padding: 0 16px; }

@@ -37,8 +37,10 @@ from voroute.store import (
     dashboard_for,
     ensure_pilot_merchant,
     job_for_merchant,
+    merchant_brand_name,
     merchant_id_for_token,
     order_for_merchant,
+    set_merchant_brand_name,
 )
 from voroute.voflow import enqueue
 from voroute.voflow.dispatcher import PlaceFailed, dispatch_due, mark_order_dispatched
@@ -173,6 +175,7 @@ def _routes(application: FastAPI) -> None:
             "app.html",
             {
                 "dashboard": dashboard_for(merchant_id),
+                "brand_name": merchant_brand_name(merchant_id),
                 "csrf_token": request.session.get("csrf_token", ""),
             },
         )
@@ -256,6 +259,23 @@ def _routes(application: FastAPI) -> None:
                 "heading": "Account created",
             },
         )
+
+    @application.post("/app/brand", response_model=None)
+    def update_brand(
+        request: Request,
+        brand_name: str = Form(""),
+        csrf_token: str = Form(""),
+    ) -> HTMLResponse | RedirectResponse:
+        merchant_id = _merchant_or_login(request)
+        if not isinstance(merchant_id, str):
+            return merchant_id
+        if not csrf_ok(request.session.get("csrf_token"), csrf_token):
+            raise CsrfError()
+        try:
+            set_merchant_brand_name(merchant_id, brand_name)
+        except ValueError:
+            return _error_page(request, "brand name is invalid", 400)
+        return RedirectResponse("/app", status_code=303)
 
     @application.post("/app/regenerate-token", response_class=HTMLResponse)
     def regenerate_token(

@@ -15,6 +15,8 @@ class MerchantRow(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
+    # Spoken on the confirmation call. Empty uses the no-brand greeting.
+    brand_name: Mapped[str] = mapped_column(String(200), default="")
     api_token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

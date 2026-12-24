@@ -166,7 +166,7 @@ def test_keypad_prompt_plays_the_same_elevenlabs_voice(
     assert spoken == [
         (
             "https://api.elevenlabs.io/v1/text-to-speech/0h0djH5IqUoVaa1Pnuq7",
-            "confirm ke liye 1 dabayein, cancel ke liye 2",
+            "Koi baat nahin. Saaf sunai nahin diya, toh aap number daba sakte hain. Order confirm karne ke liye ek dabaiye. Cancel karne ke liye do dabaiye.",
         )
     ]
     assert keypad_key in store.objects
@@ -199,7 +199,7 @@ def test_keypad_falls_back_to_say_when_elevenlabs_fails(
 
     response = client.post(f"/voice/listen-result/{job.job_id}")
 
-    assert "confirm ke liye 1 dabayein, cancel ke liye 2" in response.text
+    assert "Koi baat nahin. Saaf sunai nahin diya, toh aap number daba sakte hain. Order confirm karne ke liye ek dabaiye. Cancel karne ke liye do dabaiye." in response.text
     assert "<Say" in response.text
     assert "<Play>" not in response.text
     assert store.objects == {}
@@ -274,7 +274,7 @@ def test_listen_result_on_another_client_reads_the_stored_verdict(
 
     assert response.status_code == 200
     assert spoken == [
-        "Theek hai Asha ji, aapka order cancel kar diya gaya hai. Dhanyawaad."
+        "Theek hai Asha ji. Aapka order cancel kar diya gaya hai. Dhanyavaad."
     ]
     assert store.signed_url(f"audio/{job.job_id}-close.mp3") in response.text
     assert "<Hangup" in response.text

@@ -9,6 +9,14 @@
 </div>
 <details class="settings">
   <summary>API &amp; settings</summary>
+  <form method="post" action="/app/brand">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Brand name spoken on calls
+      <input name="brand_name" type="text" maxlength="200" value="{{ brand_name }}" autocomplete="organization">
+    </label>
+    <p class="lede">Leave this blank to use the greeting that does not name a brand.</p>
+    <button class="button-primary" type="submit">Save brand name</button>
+  </form>
   <p class="lede">API token was shown at signup.</p>
   <form method="post" action="/app/regenerate-token">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

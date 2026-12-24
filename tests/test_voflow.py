@@ -35,9 +35,10 @@ def test_enqueue_produces_pending_job() -> None:
     assert job.attempt_count == 0
     assert job.max_attempts == 3
     assert job.script == (
-        "Namaste Asha ji. Aapka ₹499 ka cash on delivery order confirm "
-        "karne ke liye call kiya hai. Kya aap yeh order confirm karna "
-        "chahenge? Haan ya na."
+        "Namaste Asha ji. Main aapke order ke liye baat kar raha hoon. "
+        "Aapne 499 rupaye ka ek order kiya tha, cash on delivery. "
+        "Main bas confirm karna chahta hoon ki aapko yeh order chahiye. "
+        "Agar order chahiye toh 'haan' kahiye. Agar nahin chahiye toh 'nahin' kahiye."
     )
 
 
@@ -45,21 +46,40 @@ def test_script_builder_outputs_name_and_amount() -> None:
     script = build_script(_order(customer_name="Ravi", amount=1299.5))
 
     assert script == (
-        "Namaste Ravi ji. Aapka ₹1299.50 ka cash on delivery order confirm "
-        "karne ke liye call kiya hai. Kya aap yeh order confirm karna "
-        "chahenge? Haan ya na."
+        "Namaste Ravi ji. Main aapke order ke liye baat kar raha hoon. "
+        "Aapne 1299.50 rupaye ka ek order kiya tha, cash on delivery. "
+        "Main bas confirm karna chahta hoon ki aapko yeh order chahiye. "
+        "Agar order chahiye toh 'haan' kahiye. Agar nahin chahiye toh 'nahin' kahiye."
     )
+    assert "₹" not in script
+
+
+def test_script_builder_names_the_merchant_brand() -> None:
+    script = build_script(_order(), "Kora")
+
+    assert script == (
+        "Namaste Asha ji. Main Kora ki taraf se baat kar raha hoon. "
+        "Aapne 499 rupaye ka ek order kiya tha, cash on delivery. "
+        "Main bas confirm karna chahta hoon ki aapko yeh order chahiye. "
+        "Agar order chahiye toh 'haan' kahiye. Agar nahin chahiye toh 'nahin' kahiye."
+    )
+    fallback = build_script(_order(), "  ")
+    assert "Main aapke order ke liye baat kar raha hoon." in fallback
+    assert "ki taraf se" not in fallback
 
 
 def test_closing_lines_match_the_outcome() -> None:
     assert build_closing("Asha", "CONFIRMED") == (
-        "Dhanyawaad Asha ji, aapka order confirm kar diya gaya hai."
+        "Dhanyavaad Asha ji. Aapka order confirm ho gaya hai. "
+        "Jald hi aapko mil jayega."
     )
     assert build_closing("Asha", "DECLINED") == (
-        "Theek hai Asha ji, aapka order cancel kar diya gaya hai. Dhanyawaad."
+        "Theek hai Asha ji. Aapka order cancel kar diya gaya hai. Dhanyavaad."
     )
     unclear = build_closing("Asha", "UNCLEAR")
-    assert unclear == "Dhanyawaad, hum aapse dobara sampark karenge."
+    assert unclear == (
+        "Koi baat nahin. Humari team aapse jald hi sampark karegi. Dhanyavaad."
+    )
     assert "confirm" not in unclear
     assert "cancel" not in unclear
 

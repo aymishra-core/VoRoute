@@ -188,7 +188,8 @@ def test_twiml_endpoint_speaks_the_hinglish_script(
     assert say.attrib["language"] == "hi-IN"
     assert say.text == job.script
     assert "Namaste Asha ji" in response.text
-    assert "₹499" in response.text
+    assert "499 rupaye" in response.text
+    assert "₹" not in response.text
     assert root.find("Play") is None
     _listen_tail(root, job.job_id)
 
@@ -288,7 +289,7 @@ def test_missing_deepgram_key_skips_stream_and_offers_keypad(
     assert gather.attrib["action"] == f"https://calls.test/voice/dtmf/{job.job_id}"
     prompt = gather.find("Say")
     assert prompt is not None
-    assert prompt.text == "confirm ke liye 1 dabayein, cancel ke liye 2"
+    assert prompt.text == "Koi baat nahin. Saaf sunai nahin diya, toh aap number daba sakte hain. Order confirm karne ke liye ek dabaiye. Cancel karne ke liye do dabaiye."
     assert prompt.attrib["voice"] == "Polly.Aditi"
 
 
@@ -446,7 +447,7 @@ def test_listen_result_records_speech_and_hangs_up(
     root = ET.fromstring(response.text)
     say = root.find("Say")
     assert say is not None
-    assert say.text == "Dhanyawaad Asha ji, aapka order confirm kar diya gaya hai."
+    assert say.text == "Dhanyavaad Asha ji. Aapka order confirm ho gaya hai. Jald hi aapko mil jayega."
     assert say.attrib["voice"] == "Polly.Aditi"
     assert root.find("Hangup") is not None
     assert root.find("Gather") is None
@@ -474,7 +475,7 @@ def test_confirmed_close_plays_a_separate_elevenlabs_clip(
         body = kwargs["json"]
         assert body["model_id"] == "eleven_flash_v2_5"
         assert body["text"] == (
-            "Dhanyawaad Asha ji, aapka order confirm kar diya gaya hai."
+            "Dhanyavaad Asha ji. Aapka order confirm ho gaya hai. Jald hi aapko mil jayega."
         )
         response = MagicMock()
         response.status_code = 200
@@ -516,7 +517,7 @@ def test_listen_result_offers_keypad_when_speech_is_unclear(
     root = ET.fromstring(response.text)
     gather = root.find("Gather")
     assert gather is not None
-    assert gather.find("Say").text == "confirm ke liye 1 dabayein, cancel ke liye 2"
+    assert gather.find("Say").text == "Koi baat nahin. Saaf sunai nahin diya, toh aap number daba sakte hain. Order confirm karne ke liye ek dabaiye. Cancel karne ke liye do dabaiye."
     assert root.find("Hangup") is None
     stored = get_job(job.job_id)
     assert stored is not None
@@ -531,25 +532,25 @@ def test_listen_result_offers_keypad_when_speech_is_unclear(
             "1",
             JobStatus.CONFIRMED,
             "keypad",
-            "Dhanyawaad Asha ji, aapka order confirm kar diya gaya hai.",
+            "Dhanyavaad Asha ji. Aapka order confirm ho gaya hai. Jald hi aapko mil jayega.",
         ),
         (
             "2",
             JobStatus.DECLINED,
             "keypad",
-            "Theek hai Asha ji, aapka order cancel kar diya gaya hai. Dhanyawaad.",
+            "Theek hai Asha ji. Aapka order cancel kar diya gaya hai. Dhanyavaad.",
         ),
         (
             "9",
             JobStatus.UNCLEAR,
             "unclear",
-            "Dhanyawaad, hum aapse dobara sampark karenge.",
+            "Koi baat nahin. Humari team aapse jald hi sampark karegi. Dhanyavaad.",
         ),
         (
             "",
             JobStatus.UNCLEAR,
             "unclear",
-            "Dhanyawaad, hum aapse dobara sampark karenge.",
+            "Koi baat nahin. Humari team aapse jald hi sampark karegi. Dhanyavaad.",
         ),
     ],
 )
@@ -720,7 +721,7 @@ def test_stream_error_sends_keypad_when_redirect_has_no_answer(
     assert sent[0][0] == "CA_ERR"
     gather = ET.fromstring(sent[0][1]).find("Gather")
     assert gather is not None
-    assert gather.find("Say").text == "confirm ke liye 1 dabayein, cancel ke liye 2"
+    assert gather.find("Say").text == "Koi baat nahin. Saaf sunai nahin diya, toh aap number daba sakte hain. Order confirm karne ke liye ek dabaiye. Cancel karne ke liye do dabaiye."
 
 
 def test_stream_error_hangs_up_a_decisive_speech_result(
@@ -751,7 +752,7 @@ def test_stream_error_hangs_up_a_decisive_speech_result(
     say = root.find("Say")
     assert say is not None
     assert say.text == (
-        "Theek hai Asha ji, aapka order cancel kar diya gaya hai. Dhanyawaad."
+        "Theek hai Asha ji. Aapka order cancel kar diya gaya hai. Dhanyavaad."
     )
     assert root.find("Hangup") is not None
     assert root.find("Gather") is None

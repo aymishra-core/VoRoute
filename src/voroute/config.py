@@ -16,9 +16,9 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
     elevenlabs_voice_id: str = "0h0djH5IqUoVaa1Pnuq7"
-    # Calm delivery. Raise stability and drop style; similarity stays moderate.
-    elevenlabs_stability: float = 0.70
-    elevenlabs_similarity: float = 0.75
+    # Robust delivery. High stability and similarity; style stays low.
+    elevenlabs_stability: float = 0.85
+    elevenlabs_similarity: float = 0.90
     elevenlabs_style: float = 0.0
     elevenlabs_speaker_boost: bool = True
     twilio_account_sid: str = ""

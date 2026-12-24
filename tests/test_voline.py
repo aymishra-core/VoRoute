@@ -208,8 +208,8 @@ def test_twiml_plays_elevenlabs_audio(monkeypatch: pytest.MonkeyPatch) -> None:
         assert headers["xi-api-key"] == "test-key"
         assert body["model_id"] == "eleven_flash_v2_5"
         assert body["voice_settings"] == {
-            "stability": 0.70,
-            "similarity_boost": 0.75,
+            "stability": 0.85,
+            "similarity_boost": 0.90,
             "style": 0.0,
             "use_speaker_boost": True,
         }

@@ -130,8 +130,8 @@ def test_synthesize_sends_calm_voice_settings(monkeypatch: pytest.MonkeyPatch) -
     assert isinstance(body, dict)
     assert body["model_id"] == "eleven_flash_v2_5"
     assert body["voice_settings"] == {
-        "stability": 0.70,
-        "similarity_boost": 0.75,
+        "stability": 0.85,
+        "similarity_boost": 0.90,
         "style": 0.0,
         "use_speaker_boost": True,
     }

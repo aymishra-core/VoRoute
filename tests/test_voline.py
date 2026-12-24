@@ -80,7 +80,33 @@ def test_place_call_builds_twilio_params(monkeypatch: pytest.MonkeyPatch) -> Non
         async_amd="true",
         async_amd_status_callback=f"https://calls.test/voice/amd-status/{job.job_id}",
         async_amd_status_callback_method="POST",
+        machine_detection_timeout=30,
+        machine_detection_speech_threshold=6000,
+        machine_detection_speech_end_threshold=1200,
+        machine_detection_silence_timeout=8000,
     )
+
+
+def test_place_call_uses_conservative_amd_thresholds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    twilio = MagicMock()
+    twilio.calls.create.return_value.sid = "CA123"
+    monkeypatch.setattr(settings, "twilio_from_number", "+15550001111")
+    monkeypatch.setattr(settings, "public_base_url", "https://calls.test")
+    job = ConfirmationJob.from_order(_order())
+
+    TwilioProvider(client=twilio).place_call(job.phone, job)
+
+    kwargs = twilio.calls.create.call_args.kwargs
+    assert kwargs["async_amd"] == "true"
+    assert kwargs["machine_detection"] == "Enable"
+    # Above Twilio's 2400 ms default, so a short human greeting is not a machine.
+    assert kwargs["machine_detection_speech_threshold"] == 6000
+    assert kwargs["machine_detection_speech_threshold"] > 2400
+    assert kwargs["machine_detection_timeout"] == 30
+    assert kwargs["machine_detection_speech_end_threshold"] == 1200
+    assert kwargs["machine_detection_silence_timeout"] == 8000
 
 
 def test_enqueue_moves_job_from_pending_to_calling(
@@ -116,6 +142,10 @@ def test_enqueue_moves_job_from_pending_to_calling(
         async_amd="true",
         async_amd_status_callback=f"https://calls.test/voice/amd-status/{job.job_id}",
         async_amd_status_callback_method="POST",
+        machine_detection_timeout=30,
+        machine_detection_speech_threshold=6000,
+        machine_detection_speech_end_threshold=1200,
+        machine_detection_silence_timeout=8000,
     )
 
 

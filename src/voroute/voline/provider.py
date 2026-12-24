@@ -44,6 +44,20 @@ class TwilioProvider:
             async_amd="true",
             async_amd_status_callback=f"{base}/voice/amd-status/{job.job_id}",
             async_amd_status_callback_method="POST",
+            # Conservative AMD. Default speech threshold is 2400 ms, which
+            # classified a live "namaste" as machine_start and hung up mid-
+            # greeting. 6000 ms is the longest Twilio allows: speech shorter
+            # than that stays human. Timeout stays 30 s so Enable is not
+            # rushed into a guess. Speech-end stays 1200 ms; raising it would
+            # treat "hello ... hello" as a machine. Silence timeout 8000 ms
+            # waits out a quiet pickup before returning unknown, which we
+            # already leave on the line. Tradeoff: a few real voicemails may
+            # now hear the greeting. That is harmless next to hanging up on
+            # a real person. A confirmed machine still retries, never CONFIRMED.
+            machine_detection_timeout=30,
+            machine_detection_speech_threshold=6000,
+            machine_detection_speech_end_threshold=1200,
+            machine_detection_silence_timeout=8000,
         )
         return str(call.sid)
 

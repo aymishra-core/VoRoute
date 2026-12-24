@@ -3,6 +3,7 @@
 import { motion } from 'framer-motion'
 import { ArrowRight, Check, FileSpreadsheet, Menu, Mic, Phone, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
+import { SiteFooter } from '../../components/site-footer'
 
 const steps = [
   { number: '01', title: 'Send the file', text: 'Send us a CSV of your recent COD orders — the same file you export from Shopify (order ID, name, phone, amount).', icon: FileSpreadsheet },
@@ -120,6 +121,7 @@ export default function PilotPage() {
           <div className="cta-glow" />
           <div className="eyebrow"><span className="eyebrow-line" /> START HERE</div>
           <h2>Send the CSV.<br /><span>We&apos;ll take it from there.</span></h2>
+          <p className="contact-line">Contact: <a href="mailto:support@voroute.com">support@voroute.com</a></p>
           <div className="pilot-contact">
             <p><span>EMAIL</span><a href="mailto:support@voroute.com">support@voroute.com</a></p>
             <p><span>INSTAGRAM</span><a href="https://instagram.com/voroute" target="_blank" rel="noopener noreferrer">@voroute</a></p>
@@ -130,11 +132,7 @@ export default function PilotPage() {
         </Reveal>
       </section>
 
-      <footer className="footer wrap">
-        <a href="/" className="wordmark"><Mark />Vo<span>Route</span></a>
-        <span>© 2025 VoRoute. Built for better deliveries.</span>
-        <a href="mailto:support@voroute.com">support@voroute.com</a>
-      </footer>
+      <SiteFooter />
     </main>
   )
 }

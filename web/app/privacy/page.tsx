@@ -2,6 +2,7 @@
 
 import { ArrowRight, Menu } from 'lucide-react'
 import { useState } from 'react'
+import { SiteFooter } from '../../components/site-footer'
 
 function Mark({ size = 26 }: { size?: number }) {
   return (
@@ -51,14 +52,10 @@ export default function PrivacyPage() {
         <p>voroute.com describes the product and how to ask for a pilot. These pages do not collect an order or a phone number.</p>
 
         <h2>Contact</h2>
-        <p>Questions: <a href="mailto:support@voroute.com">support@voroute.com</a></p>
+        <p className="contact-line">Contact: <a href="mailto:support@voroute.com">support@voroute.com</a></p>
       </article>
 
-      <footer className="footer wrap">
-        <a href="/" className="wordmark"><Mark />Vo<span>Route</span></a>
-        <span>© 2025 VoRoute. Built for better deliveries.</span>
-        <a href="mailto:support@voroute.com">support@voroute.com</a>
-      </footer>
+      <SiteFooter />
     </main>
   )
 }

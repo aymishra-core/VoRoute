@@ -4,7 +4,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'VoRoute — Ship orders. Not returns.',
-  description: 'VoRoute confirms COD orders in Hinglish before dispatch, helping Indian D2C brands cut RTO and ship with confidence.',
+  description: 'VoRoute is voice confirmation for COD orders for Indian D2C brands. Contact: support@voroute.com',
   generator: 'v0.app',
   icons: {
     icon: [

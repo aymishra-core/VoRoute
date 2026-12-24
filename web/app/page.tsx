@@ -3,6 +3,7 @@
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion'
 import { ArrowRight, Check, CircleHelp, Clock3, Code2, IndianRupee, Menu, Mic, Phone, PhoneOff, ShieldCheck, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { SiteFooter } from '../components/site-footer'
 
 const steps = [
   { number: '01', title: 'Order placed', text: 'Send us the order with one clean API call.', icon: Code2 },
@@ -107,6 +108,6 @@ export default function Page() {
     <section id="outcomes" className="outcomes section wrap"><Reveal className="section-intro"><div className="eyebrow"><span className="eyebrow-line" /> NO BLACK BOXES</div><h2>Every answer has<br /><span>a clear next step.</span></h2><p>VoRoute never guesses. A confirm is always a real yes.</p></Reveal><div className="outcome-grid">{outcomes.map((outcome, i) => { const Icon = outcome.icon; return <Reveal key={outcome.label} delay={i * 0.1}><div className={`outcome-card ${outcome.color}`}><div className="outcome-icon"><Icon size={19} /></div><span className="outcome-label">{outcome.label}</span><h3>{outcome.title}</h3><p>{outcome.text}</p><ArrowRight className="outcome-arrow" size={18} /></div></Reveal> })}</div></section>
     <section className="stats"><div className="wrap stat-grid"><Reveal><div className="stat"><strong>20–35%</strong><span>of COD orders return as RTO</span></div></Reveal><Reveal delay={0.08}><div className="stat"><strong>~₹561</strong><span>lost per returned order</span></div></Reveal><Reveal delay={0.16}><div className="stat"><strong>Before dispatch</strong><span>confirmed, not assumed</span></div></Reveal><Reveal delay={0.24}><div className="stat"><strong>Hindi / Hinglish</strong><span>the language customers trust</span></div></Reveal></div></section>
     <section id="pilot" className="final-cta wrap"><Reveal><div className="cta-glow" /><div className="eyebrow"><span className="eyebrow-line" /> READY TO SHIP SMARTER?</div><h2>Run it free<br /><span>on your orders.</span></h2><p>See what confirmed intent can do for your RTO rate. Your first pilot is on us.</p><a href="/pilot" className="button">Get a free pilot <ArrowRight size={17} /></a></Reveal></section>
-    <footer className="footer wrap"><a href="#top" className="wordmark"><Mark />Vo<span>Route</span></a><span>© 2025 VoRoute. Built for better deliveries.</span><a href="mailto:support@voroute.com">support@voroute.com</a></footer>
+    <SiteFooter homeHref="#top" />
   </main>
 }

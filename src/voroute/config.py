@@ -12,6 +12,9 @@ class Settings(BaseSettings):
 
     deepgram_api_key: str = ""
     elevenlabs_api_key: str = ""
+    # Empty skips the LLM fallback. An UNCLEAR keyword result then stays UNCLEAR.
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4o-mini"
     elevenlabs_voice_id: str = "EQUOIWLnCLlSTuJ0h49o"
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""

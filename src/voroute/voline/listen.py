@@ -14,7 +14,7 @@ from fastapi import APIRouter, WebSocket
 from voroute.config import settings
 from voroute.voflow.dispatcher import get_job, note_speech
 from voroute.voline.signature import reject_twilio_websocket, websocket_signature_ok
-from voroute.vowrap.classify import classify
+from voroute.vowrap.intent import decide
 
 logger = logging.getLogger("voroute.voline")
 
@@ -192,7 +192,7 @@ async def listen_turn(websocket: WebSocket, job_id: str) -> None:
         _log_socket(job_id, "midstream" if opened else "deepgram-open", exc)
         text = ""
         confidence = None
-    verdict = classify(text, confidence)
+    verdict = await decide(text, confidence)
     note_speech(job_id, verdict.value, text)
     logger.info(
         "job_id=%s speech=%s confidence=%s transcript=%s",

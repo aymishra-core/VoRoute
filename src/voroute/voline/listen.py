@@ -6,6 +6,7 @@ import json
 import logging
 import time
 from typing import Any
+from urllib.parse import urlencode
 
 import websockets
 from fastapi import APIRouter, WebSocket
@@ -20,17 +21,41 @@ logger = logging.getLogger("voroute.voline")
 router = APIRouter()
 
 LISTEN_CAP_S = 10.0
-DEEPGRAM_URL = (
-    "wss://api.deepgram.com/v1/listen"
-    "?model=nova-3"
-    "&language=multi"
-    "&encoding=mulaw"
-    "&sample_rate=8000"
-    "&channels=1"
-    "&interim_results=true"
-    "&utterance_end_ms=1000"
-    "&endpointing=300"
-    "&vad_events=true"
+# Bias nova-3 multilingual toward the confirm/decline words a customer actually
+# says. keyterm is the nova-3 parameter; keywords is ignored on this model.
+# endpointing=300 waits out a short "haan" without sitting long enough to glue
+# the next filler onto it. utterance_end_ms=1000 closes the turn after that.
+_KEYTERMS = (
+    "haan",
+    "haan ji",
+    "han",
+    "ji",
+    "bilkul",
+    "theek hai",
+    "ok",
+    "chahiye",
+    "yes",
+    "nahi",
+    "nahin",
+    "nahi ji",
+    "na",
+    "cancel",
+    "nahi chahiye",
+    "no",
+)
+DEEPGRAM_URL = "wss://api.deepgram.com/v1/listen?" + urlencode(
+    [
+        ("model", "nova-3"),
+        ("language", "multi"),
+        ("encoding", "mulaw"),
+        ("sample_rate", "8000"),
+        ("channels", "1"),
+        ("interim_results", "true"),
+        ("utterance_end_ms", "1000"),
+        ("endpointing", "300"),
+        ("vad_events", "true"),
+        *[("keyterm", term) for term in _KEYTERMS],
+    ]
 )
 
 

@@ -4,6 +4,7 @@ import json
 import logging
 import xml.etree.ElementTree as ET
 from unittest.mock import MagicMock
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from fastapi.testclient import TestClient
@@ -891,6 +892,28 @@ def test_deepgram_url_is_nova3_mulaw_hinglish(monkeypatch: pytest.MonkeyPatch) -
     assert "language=multi" in url
     assert "encoding=mulaw" in url
     assert "sample_rate=8000" in url
+    assert "endpointing=300" in url
+    assert "utterance_end_ms=1000" in url
+    query = parse_qs(urlparse(url).query)
+    assert "keywords" not in query
+    assert query["keyterm"] == [
+        "haan",
+        "haan ji",
+        "han",
+        "ji",
+        "bilkul",
+        "theek hai",
+        "ok",
+        "chahiye",
+        "yes",
+        "nahi",
+        "nahin",
+        "nahi ji",
+        "na",
+        "cancel",
+        "nahi chahiye",
+        "no",
+    ]
     assert headers["Authorization"] == "Token dg-test"
 
 

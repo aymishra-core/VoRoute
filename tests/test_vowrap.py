@@ -10,7 +10,7 @@ def test_confidence_gates() -> None:
 
 @pytest.mark.parametrize(
     "transcript",
-    ["haan", "haan ji", "Haan Ji", "chahiye", "yes", "Yes!", "ok", "okay", "han", "ok ji"],
+    ["haan", "haan ji", "Haan Ji", "chahiye", "yes", "Yes!", "ok", "okay", "han", "ok ji", "haanji"],
 )
 def test_haan_family_confirms(transcript: str) -> None:
     assert classify(transcript, 0.91) is Verdict.CONFIRMED
@@ -18,7 +18,7 @@ def test_haan_family_confirms(transcript: str) -> None:
 
 @pytest.mark.parametrize(
     "transcript",
-    ["na", "nahi", "nahin", "cancel", "no", "nahi ji", "nahin ji"],
+    ["na", "nahi", "nahin", "cancel", "no", "nahi ji", "nahin ji", "nahi chahiye"],
 )
 def test_na_family_declines(transcript: str) -> None:
     assert classify(transcript, 0.91) is Verdict.DECLINED
@@ -26,10 +26,18 @@ def test_na_family_declines(transcript: str) -> None:
 
 @pytest.mark.parametrize(
     "transcript",
-    ["", "   ", "theek hai", "haan nahi", "haan bilkul", "bilkul", "yes no", "namaste"],
+    ["", "   ", "theek hai", "haan nahi", "haan bilkul", "bilkul", "yes no", "namaste", "huh", "hmm", "huh huh"],
 )
 def test_empty_or_ambiguous_stays_unclear(transcript: str) -> None:
     assert classify(transcript, 0.91) is Verdict.UNCLEAR
+
+
+def test_haan_and_nahi_keep_their_verdicts_at_the_logged_confidence() -> None:
+    assert classify("haan", 0.84) is Verdict.CONFIRMED
+    assert classify("nahi", 0.84) is Verdict.DECLINED
+    assert classify("huh huh", 0.84) is Verdict.UNCLEAR
+    assert classify("hmm", 0.84) is Verdict.UNCLEAR
+    assert classify("", 0.84) is Verdict.UNCLEAR
 
 
 def test_single_word_gate_is_lower_than_the_multi_word_gate() -> None:

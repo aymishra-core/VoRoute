@@ -4,8 +4,9 @@ import hashlib
 import hmac
 import logging
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, Form, Header, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
@@ -55,9 +56,15 @@ def _inr(amount: object) -> str:
     return f"₹{number:.2f}"
 
 
+_IST = ZoneInfo("Asia/Kolkata")
+
+
 def _when(value: object) -> str:
+    """Dashboard clock in IST. Stored values stay UTC; naive rows are UTC."""
+
     if isinstance(value, datetime):
-        return value.strftime("%Y-%m-%d %H:%M")
+        moment = value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+        return moment.astimezone(_IST).strftime("%Y-%m-%d %H:%M")
     return str(value)
 
 

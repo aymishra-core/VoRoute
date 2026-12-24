@@ -1,12 +1,16 @@
 """The dashboard is view-only and scoped to the session merchant."""
 
 import re
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import update
 
-from voroute.main import app
+from voroute.db import session_factory
+from voroute.main import _when, app
 from voroute.store import dashboard_for, find_user_by_email
+from voroute.tables import OrderRow
 from voroute.voflow.dispatcher import apply_listen_result, note_speech
 
 PASSWORD = "longpassword"
@@ -296,3 +300,28 @@ def test_store_has_no_unscoped_order_list() -> None:
     import voroute.store as store
 
     assert not hasattr(store, "list_orders")
+
+
+def test_dashboard_times_display_in_ist() -> None:
+    # 16:30 UTC is 22:00 IST. Storage stays UTC; only the rendered clock moves.
+    utc = datetime(2026, 12, 16, 16, 30, tzinfo=timezone.utc)
+    assert _when(utc) == "2026-12-16 22:00"
+    assert _when(datetime(2026, 12, 16, 16, 30)) == "2026-12-16 22:00"
+
+    client = _client()
+    token = _signup(client, "ist@shop.example", "Ist Shop")
+    _queue(client, token, "ORD-IST", PHONE_A, "Asha")
+    order_id, job_id = _ids("ist@shop.example")
+    session = session_factory()()
+    session.execute(update(OrderRow).where(OrderRow.id == order_id).values(created_at=utc))
+    session.commit()
+    session.close()
+
+    page = client.get("/app")
+    assert page.status_code == 200
+    assert "2026-12-16 22:00" in page.text
+    assert "2026-12-16 16:30" not in page.text
+
+    detail = client.get(f"/app/orders/{order_id}")
+    assert detail.status_code == 200
+    assert "2026-12-16 22:00" in detail.text

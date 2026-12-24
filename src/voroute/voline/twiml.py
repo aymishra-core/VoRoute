@@ -37,8 +37,9 @@ SAY_LANGUAGE = "hi-IN"
 # DTMF stays 1 = confirm, 2 = decline. The spoken words are "ek" and "do"
 # because ElevenLabs reads the digits as English.
 KEYPAD_PROMPT = (
-    "Koi baat nahin. Saaf sunai nahin diya, toh aap number daba sakte hain. "
-    "Order confirm karne ke liye ek dabaiye. Cancel karne ke liye do dabaiye."
+    "Maaf kijiye, aapki baat theek se sunai nahin di. Koi baat nahin — "
+    "aap number se bata sakte hain. Confirm karne ke liye ek dabaiye, "
+    "aur cancel karne ke liye do dabaiye."
 )
 # Positive AMD results only. unknown is a real person often enough that
 # hanging up on it skips the greeting. human is left on the confirm flow.

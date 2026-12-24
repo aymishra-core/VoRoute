@@ -289,7 +289,7 @@ def test_missing_deepgram_key_skips_stream_and_offers_keypad(
     assert gather.attrib["action"] == f"https://calls.test/voice/dtmf/{job.job_id}"
     prompt = gather.find("Say")
     assert prompt is not None
-    assert prompt.text == "Koi baat nahin. Saaf sunai nahin diya, toh aap number daba sakte hain. Order confirm karne ke liye ek dabaiye. Cancel karne ke liye do dabaiye."
+    assert prompt.text == "Maaf kijiye, aapki baat theek se sunai nahin di. Koi baat nahin — aap number se bata sakte hain. Confirm karne ke liye ek dabaiye, aur cancel karne ke liye do dabaiye."
     assert prompt.attrib["voice"] == "Polly.Aditi"
 
 
@@ -517,7 +517,7 @@ def test_listen_result_offers_keypad_when_speech_is_unclear(
     root = ET.fromstring(response.text)
     gather = root.find("Gather")
     assert gather is not None
-    assert gather.find("Say").text == "Koi baat nahin. Saaf sunai nahin diya, toh aap number daba sakte hain. Order confirm karne ke liye ek dabaiye. Cancel karne ke liye do dabaiye."
+    assert gather.find("Say").text == "Maaf kijiye, aapki baat theek se sunai nahin di. Koi baat nahin — aap number se bata sakte hain. Confirm karne ke liye ek dabaiye, aur cancel karne ke liye do dabaiye."
     assert root.find("Hangup") is None
     stored = get_job(job.job_id)
     assert stored is not None
@@ -721,7 +721,7 @@ def test_stream_error_sends_keypad_when_redirect_has_no_answer(
     assert sent[0][0] == "CA_ERR"
     gather = ET.fromstring(sent[0][1]).find("Gather")
     assert gather is not None
-    assert gather.find("Say").text == "Koi baat nahin. Saaf sunai nahin diya, toh aap number daba sakte hain. Order confirm karne ke liye ek dabaiye. Cancel karne ke liye do dabaiye."
+    assert gather.find("Say").text == "Maaf kijiye, aapki baat theek se sunai nahin di. Koi baat nahin — aap number se bata sakte hain. Confirm karne ke liye ek dabaiye, aur cancel karne ke liye do dabaiye."
 
 
 def test_stream_error_hangs_up_a_decisive_speech_result(

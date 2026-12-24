@@ -15,7 +15,12 @@ class Settings(BaseSettings):
     # Empty skips the LLM fallback. An UNCLEAR keyword result then stays UNCLEAR.
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
-    elevenlabs_voice_id: str = "EQUOIWLnCLlSTuJ0h49o"
+    elevenlabs_voice_id: str = "0h0djH5IqUoVaa1Pnuq7"
+    # Calm delivery. Raise stability and drop style; similarity stays moderate.
+    elevenlabs_stability: float = 0.70
+    elevenlabs_similarity: float = 0.75
+    elevenlabs_style: float = 0.0
+    elevenlabs_speaker_boost: bool = True
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
     twilio_from_number: str = ""

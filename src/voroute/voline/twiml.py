@@ -108,7 +108,19 @@ def _append_gather(response: object, job_id: str) -> None:
         action=f"{_https_base()}/voice/dtmf/{job_id}",
         method="POST",
     )
-    gather.say(KEYPAD_PROMPT, voice=SAY_VOICE, language=SAY_LANGUAGE)
+    try:
+        synthesize(job_id, KEYPAD_PROMPT, clip="keypad")
+        play_url = signed_play_url(job_id, clip="keypad")
+    except SpeechError as exc:
+        logger.info("job_id=%s voice=say-fallback clip=keypad reason=%s", job_id, exc)
+        gather.say(KEYPAD_PROMPT, voice=SAY_VOICE, language=SAY_LANGUAGE)
+    else:
+        logger.info(
+            "job_id=%s voice=elevenlabs keypad=%s",
+            job_id,
+            object_key(job_id, "keypad"),
+        )
+        gather.play(play_url)
 
 
 def render_gather(job_id: str) -> str:
@@ -286,6 +298,11 @@ def confirmation_audio(job_id: str) -> RedirectResponse:
 @router.get("/audio/{job_id}/close.mp3")
 def closing_audio(job_id: str) -> RedirectResponse:
     return _audio_redirect(job_id, "close")
+
+
+@router.get("/audio/{job_id}/keypad.mp3")
+def keypad_audio(job_id: str) -> RedirectResponse:
+    return _audio_redirect(job_id, "keypad")
 
 
 def _audio_redirect(job_id: str, clip: str) -> RedirectResponse:

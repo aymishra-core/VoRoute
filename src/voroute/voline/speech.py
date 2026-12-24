@@ -10,7 +10,7 @@ from voroute.config import settings
 logger = logging.getLogger("voroute.voline")
 
 MODEL_ID = "eleven_flash_v2_5"
-DEFAULT_VOICE_ID = "EQUOIWLnCLlSTuJ0h49o"
+DEFAULT_VOICE_ID = "0h0djH5IqUoVaa1Pnuq7"
 AUDIO_URL_TTL_SECONDS = 900
 _TTS_URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
 
@@ -59,7 +59,16 @@ def synthesize(job_id: str, text: str, clip: str = "") -> str:
                 "Accept": "audio/mpeg",
                 "Content-Type": "application/json",
             },
-            json={"text": text, "model_id": MODEL_ID},
+            json={
+                "text": text,
+                "model_id": MODEL_ID,
+                "voice_settings": {
+                    "stability": settings.elevenlabs_stability,
+                    "similarity_boost": settings.elevenlabs_similarity,
+                    "style": settings.elevenlabs_style,
+                    "use_speaker_boost": settings.elevenlabs_speaker_boost,
+                },
+            },
             timeout=20.0,
         )
     except httpx.HTTPError as exc:

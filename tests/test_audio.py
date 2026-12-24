@@ -107,6 +107,104 @@ def test_play_url_is_presigned_not_the_app_audio_path(
     assert "X-Amz-Expires=900" in play
 
 
+def test_synthesize_sends_calm_voice_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "elevenlabs_api_key", "test-key")
+    monkeypatch.setattr(settings, "elevenlabs_voice_id", "0h0djH5IqUoVaa1Pnuq7")
+    store = MemoryAudio()
+    monkeypatch.setattr(speech, "_store", store)
+    seen: dict[str, object] = {}
+
+    def fake_post(url: str, **kwargs: object) -> object:
+        seen["url"] = url
+        seen["json"] = kwargs["json"]
+        response = type("Response", (), {})()
+        response.status_code = 200
+        response.content = b"ID3fake-mp3"
+        return response
+
+    monkeypatch.setattr(speech.httpx, "post", fake_post)
+    synthesize("job-voice", "Namaste")
+
+    assert str(seen["url"]).endswith("/0h0djH5IqUoVaa1Pnuq7")
+    body = seen["json"]
+    assert isinstance(body, dict)
+    assert body["model_id"] == "eleven_flash_v2_5"
+    assert body["voice_settings"] == {
+        "stability": 0.70,
+        "similarity_boost": 0.75,
+        "style": 0.0,
+        "use_speaker_boost": True,
+    }
+
+
+def test_keypad_prompt_plays_the_same_elevenlabs_voice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "elevenlabs_api_key", "test-key")
+    monkeypatch.setattr(settings, "elevenlabs_voice_id", "0h0djH5IqUoVaa1Pnuq7")
+    monkeypatch.setattr(settings, "public_base_url", "https://calls.test")
+    store = MemoryAudio()
+    monkeypatch.setattr(speech, "_store", store)
+    spoken: list[tuple[str, str]] = []
+
+    def fake_post(url: str, **kwargs: object) -> object:
+        body = kwargs["json"]
+        assert isinstance(body, dict)
+        spoken.append((url, str(body["text"])))
+        response = type("Response", (), {})()
+        response.status_code = 200
+        response.content = b"ID3keypad"
+        return response
+
+    monkeypatch.setattr(speech.httpx, "post", fake_post)
+    job = enqueue(_order("ORD-AUDIO-KEYPAD"))
+    note_speech(job.job_id, "UNCLEAR", "theek hai")
+
+    response = client.post(f"/voice/listen-result/{job.job_id}")
+
+    keypad_key = f"audio/{job.job_id}-keypad.mp3"
+    assert spoken == [
+        (
+            "https://api.elevenlabs.io/v1/text-to-speech/0h0djH5IqUoVaa1Pnuq7",
+            "confirm ke liye 1 dabayein, cancel ke liye 2",
+        )
+    ]
+    assert keypad_key in store.objects
+    assert store.signed_url(keypad_key) in response.text
+    assert "<Gather" in response.text
+    assert 'input="dtmf"' in response.text
+    assert "<Say" not in response.text
+    audio = client.get(f"/audio/{job.job_id}/keypad.mp3", follow_redirects=False)
+    assert audio.status_code == 302
+    assert audio.headers["location"] == store.signed_url(keypad_key)
+
+
+def test_keypad_falls_back_to_say_when_elevenlabs_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "elevenlabs_api_key", "test-key")
+    monkeypatch.setattr(settings, "public_base_url", "https://calls.test")
+    store = MemoryAudio()
+    monkeypatch.setattr(speech, "_store", store)
+
+    def fake_post(*_args: object, **_kwargs: object) -> object:
+        response = type("Response", (), {})()
+        response.status_code = 500
+        response.content = b""
+        return response
+
+    monkeypatch.setattr(speech.httpx, "post", fake_post)
+    job = enqueue(_order("ORD-AUDIO-KEYPAD-SAY"))
+    note_speech(job.job_id, "UNCLEAR", "hmm")
+
+    response = client.post(f"/voice/listen-result/{job.job_id}")
+
+    assert "confirm ke liye 1 dabayein, cancel ke liye 2" in response.text
+    assert "<Say" in response.text
+    assert "<Play>" not in response.text
+    assert store.objects == {}
+
+
 def test_close_clip_uses_its_own_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "elevenlabs_api_key", "test-key")
     monkeypatch.setattr(settings, "public_base_url", "https://calls.test")

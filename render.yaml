@@ -22,6 +22,14 @@ services:
         sync: false
       - key: ELEVENLABS_VOICE_ID
         sync: false
+      - key: ELEVENLABS_STABILITY
+        sync: false
+      - key: ELEVENLABS_SIMILARITY
+        sync: false
+      - key: ELEVENLABS_STYLE
+        sync: false
+      - key: ELEVENLABS_SPEAKER_BOOST
+        sync: false
       - key: DEEPGRAM_API_KEY
         sync: false
       - key: OPENAI_API_KEY

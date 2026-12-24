@@ -195,18 +195,24 @@ def test_twiml_endpoint_speaks_the_hinglish_script(
 
 def test_twiml_plays_elevenlabs_audio(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "elevenlabs_api_key", "test-key")
-    monkeypatch.setattr(settings, "elevenlabs_voice_id", "EQUOIWLnCLlSTuJ0h49o")
+    monkeypatch.setattr(settings, "elevenlabs_voice_id", "0h0djH5IqUoVaa1Pnuq7")
     monkeypatch.setattr(settings, "deepgram_api_key", "dg-test")
     monkeypatch.setattr(settings, "public_base_url", "https://calls.test")
     store = _MemoryAudio()
     monkeypatch.setattr(speech, "_store", store)
 
     def fake_post(url: str, **kwargs: object) -> MagicMock:
-        assert url.endswith("/EQUOIWLnCLlSTuJ0h49o")
+        assert url.endswith("/0h0djH5IqUoVaa1Pnuq7")
         headers = kwargs["headers"]
         body = kwargs["json"]
         assert headers["xi-api-key"] == "test-key"
         assert body["model_id"] == "eleven_flash_v2_5"
+        assert body["voice_settings"] == {
+            "stability": 0.70,
+            "similarity_boost": 0.75,
+            "style": 0.0,
+            "use_speaker_boost": True,
+        }
         assert "Namaste Asha ji" in body["text"]
         response = MagicMock()
         response.status_code = 200
@@ -458,13 +464,13 @@ def test_confirmed_close_plays_a_separate_elevenlabs_clip(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(settings, "elevenlabs_api_key", "test-key")
-    monkeypatch.setattr(settings, "elevenlabs_voice_id", "EQUOIWLnCLlSTuJ0h49o")
+    monkeypatch.setattr(settings, "elevenlabs_voice_id", "0h0djH5IqUoVaa1Pnuq7")
     monkeypatch.setattr(settings, "public_base_url", "https://calls.test")
     store = _MemoryAudio()
     monkeypatch.setattr(speech, "_store", store)
 
     def fake_post(url: str, **kwargs: object) -> MagicMock:
-        assert url.endswith("/EQUOIWLnCLlSTuJ0h49o")
+        assert url.endswith("/0h0djH5IqUoVaa1Pnuq7")
         body = kwargs["json"]
         assert body["model_id"] == "eleven_flash_v2_5"
         assert body["text"] == (
@@ -499,6 +505,7 @@ def test_confirmed_close_plays_a_separate_elevenlabs_clip(
 def test_listen_result_offers_keypad_when_speech_is_unclear(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(settings, "elevenlabs_api_key", "")
     monkeypatch.setattr(settings, "public_base_url", "https://calls.test")
     job = enqueue(_order())
     note_speech(job.job_id, "UNCLEAR", "theek hai")
@@ -687,6 +694,7 @@ def test_stream_error_sends_keypad_when_redirect_has_no_answer(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    monkeypatch.setattr(settings, "elevenlabs_api_key", "")
     monkeypatch.setattr(settings, "public_base_url", "https://calls.test")
     sent: list[tuple[str, str]] = []
 

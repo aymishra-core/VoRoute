@@ -7,8 +7,9 @@
   <title>{% block title %}VoRoute{% endblock %}</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">
-  <link rel="stylesheet" href="/static/cockpit.css">
+  <link rel="stylesheet" href="/static/cockpit.css?v=dash7">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/htmx/1.9.12/htmx.min.js" integrity="sha384-ujb1lZYygJmzgSwoxRggbCHcjc0rB2XoQrxeTUQyRjrOnlCoYta87iKBWq3EsdM2" crossorigin="anonymous"></script>
+  {% block head_extra %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <div class="wrap">
@@ -20,5 +21,6 @@
       {% block body %}{% endblock %}
     </main>
   </div>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

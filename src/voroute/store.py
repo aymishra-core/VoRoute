@@ -2,9 +2,10 @@
 
 import hashlib
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import NamedTuple
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -214,11 +215,22 @@ class OrderListItem(NamedTuple):
     next_attempt_at: datetime | None
 
 
+class OutcomeDay(NamedTuple):
+    day: str
+    label: str
+    confirmed: int
+    declined: int
+    unclear: int
+
+
 class Dashboard(NamedTuple):
     counts: MerchantCounts
     decline_share: float | None
     orders: list[OrderListItem]
-    returns_prevented: float
+    confirmed_value: float
+    confirm_rate: float | None
+    orders_handled: int
+    outcomes: list[OutcomeDay]
 
 
 class OrderDetail(NamedTuple):
@@ -249,8 +261,15 @@ class JobDetail(NamedTuple):
 
 
 _RECENT_LIMIT = 50
+_OUTCOME_DAYS = 14
+_IST = ZoneInfo("Asia/Kolkata")
 _IN_PROGRESS = {JobStatus.PENDING.value, JobStatus.CALLING.value}
 _FAILED = {JobStatus.FAILED.value, JobStatus.MAX_RETRIES.value}
+_OUTCOME_KEYS = {
+    JobStatus.CONFIRMED.value: "confirmed",
+    JobStatus.DECLINED.value: "declined",
+    JobStatus.UNCLEAR.value: "unclear",
+}
 
 
 def dashboard_for(merchant_id: str) -> Dashboard:
@@ -259,12 +278,24 @@ def dashboard_for(merchant_id: str) -> Dashboard:
     with _session() as session:
         counts = _merchant_counts(session, merchant_id)
         orders = _recent_orders(session, merchant_id)
-        returns_prevented = _returns_prevented(session, merchant_id)
+        confirmed_value = _confirmed_value(session, merchant_id)
+        outcomes = _outcome_days(session, merchant_id)
+    completed = counts.confirmed + counts.declined + counts.unclear
     return Dashboard(
         counts=counts,
         decline_share=_decline_share(counts.confirmed, counts.declined),
         orders=orders,
-        returns_prevented=returns_prevented,
+        confirmed_value=confirmed_value,
+        confirm_rate=None if completed == 0 else counts.confirmed / completed,
+        orders_handled=(
+            counts.confirmed
+            + counts.declined
+            + counts.unclear
+            + counts.in_progress
+            + counts.failed
+            + counts.cancelled
+        ),
+        outcomes=outcomes,
     )
 
 
@@ -377,8 +408,8 @@ def _latest_job(session: Session, merchant_id: str, order_id: str) -> JobRow | N
     return max(jobs, key=_job_rank)
 
 
-def _returns_prevented(session: Session, merchant_id: str) -> float:
-    """Sum of declined order amounts. Used only as the dashboard estimate."""
+def _confirmed_value(session: Session, merchant_id: str) -> float:
+    """Sum of amounts for orders whose latest job is CONFIRMED."""
 
     orders = session.scalars(
         select(OrderRow).where(OrderRow.merchant_id == merchant_id)
@@ -399,9 +430,58 @@ def _returns_prevented(session: Session, merchant_id: str) -> float:
     total = 0.0
     for order in orders:
         job = latest.get(order.id)
-        if job is not None and job.status == JobStatus.DECLINED.value:
+        if job is not None and job.status == JobStatus.CONFIRMED.value:
             total += float(order.amount)
     return total
+
+
+def _outcome_days(session: Session, merchant_id: str) -> list[OutcomeDay]:
+    """Confirmed, declined, and unclear counts for each of the last 14 IST days."""
+
+    today = datetime.now(timezone.utc).astimezone(_IST).date()
+    start = today - timedelta(days=_OUTCOME_DAYS - 1)
+    buckets = {
+        start + timedelta(days=offset): {"confirmed": 0, "declined": 0, "unclear": 0}
+        for offset in range(_OUTCOME_DAYS)
+    }
+    orders = session.scalars(
+        select(OrderRow).where(OrderRow.merchant_id == merchant_id)
+    ).all()
+    if orders:
+        jobs = session.scalars(
+            select(JobRow).where(
+                JobRow.merchant_id == merchant_id,
+                JobRow.order_id.in_([order.id for order in orders]),
+            )
+        ).all()
+        latest: dict[str, JobRow] = {}
+        for job in jobs:
+            current = latest.get(job.order_id)
+            if current is None or _job_rank(job) >= _job_rank(current):
+                latest[job.order_id] = job
+        for order in orders:
+            created = order.created_at
+            moment = created if created.tzinfo is not None else created.replace(tzinfo=timezone.utc)
+            day = moment.astimezone(_IST).date()
+            bucket = buckets.get(day)
+            if bucket is None:
+                continue
+            job = latest.get(order.id)
+            if job is None:
+                continue
+            key = _OUTCOME_KEYS.get(job.status)
+            if key is not None:
+                bucket[key] += 1
+    return [
+        OutcomeDay(
+            day=day.isoformat(),
+            label=day.strftime("%-d %b"),
+            confirmed=buckets[day]["confirmed"],
+            declined=buckets[day]["declined"],
+            unclear=buckets[day]["unclear"],
+        )
+        for day in (start + timedelta(days=offset) for offset in range(_OUTCOME_DAYS))
+    ]
 
 
 def _decline_share(confirmed: int, declined: int) -> float | None:

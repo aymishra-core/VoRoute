@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Dashboard — VoRoute{% endblock %}
 {% block header_extra %}{% include "logout.html" %}{% endblock %}
+{% block head_extra %}
+  <script src="/static/chart.umd.min.js"></script>
+{% endblock %}
 {% block body %}
 <div class="dash-head">
   <div>
@@ -29,4 +32,158 @@
     <button class="button-primary" type="submit">Regenerate API token</button>
   </form>
 </details>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var chart = null;
+
+  function readOutcomes() {
+    var node = document.getElementById("outcomes-data");
+    if (!node) return [];
+    try { return JSON.parse(node.textContent || "[]"); }
+    catch (err) { return []; }
+  }
+
+  function renderOutcomesChart() {
+    var canvas = document.getElementById("outcomes-chart");
+    if (!canvas || typeof Chart === "undefined") return;
+    if (chart) {
+      chart.destroy();
+      chart = null;
+    }
+    var days = readOutcomes();
+    var peak = days.reduce(function (max, day) {
+      return Math.max(max, day.confirmed + day.declined + day.unclear);
+    }, 0);
+    var tones = {
+      confirmed: { top: "#7eaea3", bottom: "#4d746c", hoverTop: "#93c0b6", hoverBottom: "#5d8880", chip: "#7eaea3" },
+      declined: { top: "#c49298", bottom: "#8a646a", hoverTop: "#d4a6ab", hoverBottom: "#9c747a", chip: "#c49298" },
+      unclear: { top: "#cbb58a", bottom: "#8f7d58", hoverTop: "#d8c49c", hoverBottom: "#a08c66", chip: "#cbb58a" }
+    };
+    function segmentGradient(tone, hover) {
+      return function (context) {
+        var chartRef = context.chart;
+        var meta = chartRef.getDatasetMeta(context.datasetIndex);
+        var bar = meta.data[context.dataIndex];
+        var top = hover ? tone.hoverTop : tone.top;
+        var bottom = hover ? tone.hoverBottom : tone.bottom;
+        if (!bar) return top;
+        var props = bar.getProps(["y", "base"], true);
+        if (!Number.isFinite(props.y) || !Number.isFinite(props.base) || props.y === props.base) return top;
+        var gradient = chartRef.ctx.createLinearGradient(0, props.y, 0, props.base);
+        gradient.addColorStop(0, top);
+        gradient.addColorStop(1, bottom);
+        return gradient;
+      };
+    }
+    function topRadius(context) {
+      var day = days[context.dataIndex];
+      if (!day) return 0;
+      var top = day.unclear ? 2 : day.declined ? 1 : day.confirmed ? 0 : -1;
+      if (context.datasetIndex !== top) return 0;
+      return { topLeft: 5, topRight: 5, bottomLeft: 0, bottomRight: 0 };
+    }
+    function bar(label, key) {
+      var tone = tones[key];
+      return {
+        label: label,
+        data: days.map(function (day) { return day[key]; }),
+        backgroundColor: segmentGradient(tone, false),
+        hoverBackgroundColor: segmentGradient(tone, true),
+        borderWidth: 0,
+        borderRadius: topRadius,
+        borderSkipped: false,
+        maxBarThickness: 16,
+        categoryPercentage: 0.62,
+        barPercentage: 0.72
+      };
+    }
+    chart = new Chart(canvas, {
+      type: "bar",
+      data: {
+        labels: days.map(function (day) { return window.innerWidth < 640 ? String(Number(day.day.slice(-2))) : day.label; }),
+        datasets: [
+          bar("Confirmed", "confirmed"),
+          bar("Declined", "declined"),
+          bar("Unclear", "unclear")
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: {
+            position: "bottom",
+            labels: {
+              color: "#8b8fa3",
+              usePointStyle: true,
+              pointStyle: "rectRounded",
+              boxWidth: 8,
+              boxHeight: 8,
+              padding: 18,
+              font: { family: "Arial, Helvetica, sans-serif", size: 11 },
+              generateLabels: function (chartRef) {
+                var items = Chart.defaults.plugins.legend.labels.generateLabels(chartRef);
+                var keys = ["confirmed", "declined", "unclear"];
+                return items.map(function (item, index) {
+                  item.fillStyle = tones[keys[index]].chip;
+                  item.strokeStyle = tones[keys[index]].chip;
+                  return item;
+                });
+              }
+            }
+          },
+          tooltip: {
+            backgroundColor: "#121a2b",
+            titleColor: "#eceef5",
+            bodyColor: "#c5c8d6",
+            borderColor: "rgba(236, 238, 245, 0.12)",
+            borderWidth: 1,
+            cornerRadius: 10,
+            padding: 12,
+            displayColors: true,
+            boxPadding: 6,
+            callbacks: {
+              title: function (items) {
+                var index = items[0] && items[0].dataIndex;
+                return days[index] ? days[index].day : "";
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            stacked: true,
+            grid: { display: false },
+            ticks: {
+              color: "#6f7388",
+              maxRotation: window.innerWidth < 900 ? 45 : 0,
+              minRotation: 0,
+              autoSkip: false,
+              font: { family: "Arial, Helvetica, sans-serif", size: window.innerWidth < 640 ? 10 : 11 }
+            },
+            border: { display: false }
+          },
+          y: {
+            stacked: true,
+            beginAtZero: true,
+            suggestedMax: Math.max(peak, 1),
+            ticks: { color: "#6f7388", precision: 0, padding: 8, font: { family: "Arial, Helvetica, sans-serif", size: 10 } },
+            grid: { color: "rgba(236, 238, 245, 0.05)", drawTicks: false },
+            border: { display: false }
+          }
+        }
+      }
+    });
+    chart.update("none");
+  }
+
+  renderOutcomesChart();
+  document.body.addEventListener("htmx:afterSwap", function (event) {
+    if (event.target && event.target.id === "dashboard-live") renderOutcomesChart();
+  });
+})();
+</script>
 {% endblock %}

@@ -1,7 +1,9 @@
 """The dashboard is view-only and scoped to the session merchant."""
 
+import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,7 +13,7 @@ from voroute.db import session_factory
 from voroute.main import _when, app
 from voroute.store import dashboard_for, find_user_by_email
 from voroute.tables import OrderRow
-from voroute.voflow.dispatcher import apply_listen_result, note_speech
+from voroute.voflow.dispatcher import apply_digits, apply_listen_result, note_speech
 
 PASSWORD = "longpassword"
 PHONE_A = "+919111110001"
@@ -186,6 +188,8 @@ def test_live_partial_counts_this_merchant_only() -> None:
     assert "LIVE-B" not in live.text
     assert "API &amp; settings" not in live.text
     assert "API & settings" not in live.text
+    assert 'id="outcomes-data"' in live.text
+    assert 'id="outcomes-chart"' in live.text
 
     user_b = find_user_by_email("live-b@shop.example")
     assert user_b is not None
@@ -262,11 +266,67 @@ def test_empty_dashboard_has_no_specimen_row() -> None:
     assert "Decline share" not in page.text
     assert _count(page.text, "confirmed") == 0
     assert "₹0" in page.text
-    assert "in returns prevented" in page.text
-    assert "This is an estimate." in page.text
+    assert "confirmed for dispatch" in page.text
+    assert "Total value of COD orders verified by call before dispatch." in page.text
+    assert "Confirm rate" in page.text
+    assert "Orders handled" in page.text
     assert 'class="wordmark-name">Vo<span>Route</span>' in page.text
     assert "Vo Route" not in page.text
     assert 'hx-trigger="every 5s"' in page.text
+    assert 'class="stat-grid"' in page.text
+    assert "/static/cockpit.css?v=dash7" in page.text
+    assert "Outcomes · last 14 days" in page.text
+    assert 'id="outcomes-chart"' in page.text
+    assert 'id="outcomes-data"' in page.text
+    assert "/static/chart.umd.min.js" in page.text
+
+
+def test_hero_shows_confirmed_order_value_only() -> None:
+    client = _client()
+    token = _signup(client, "hero@shop.example", "Hero Shop")
+    yes = client.post(
+        "/orders",
+        json={
+            "order_id": "ORD-YES",
+            "customer_name": "Yes",
+            "phone": "+919555550001",
+            "amount": 1499.0,
+            "cod": True,
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    no = client.post(
+        "/orders",
+        json={
+            "order_id": "ORD-NO",
+            "customer_name": "No",
+            "phone": "+919555550002",
+            "amount": 899.0,
+            "cod": True,
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert yes.status_code == 200 and no.status_code == 200
+    board = dashboard_for(find_user_by_email("hero@shop.example").merchant_id)  # type: ignore[union-attr]
+    confirmed = next(row.job_id for row in board.orders if row.external_order_id == "ORD-YES")
+    declined = next(row.job_id for row in board.orders if row.external_order_id == "ORD-NO")
+    assert confirmed is not None and declined is not None
+    note_speech(confirmed, "CONFIRMED", "haan")
+    apply_listen_result(confirmed)
+    note_speech(declined, "DECLINED", "nahi")
+    apply_listen_result(declined)
+    page = client.get("/app")
+    assert page.status_code == 200
+    assert "₹1,499" in page.text
+    assert "confirmed for dispatch" in page.text
+    assert "₹899" in page.text
+    board = dashboard_for(find_user_by_email("hero@shop.example").merchant_id)  # type: ignore[union-attr]
+    assert board.confirmed_value == 1499.0
+    assert board.confirm_rate == 0.5
+    assert board.orders_handled == 2
+    live = client.get("/app/live")
+    assert "confirmed for dispatch" in live.text
+    assert "₹1,499" in live.text
 
 
 def test_decline_share_appears_only_when_a_call_was_decisive() -> None:
@@ -286,15 +346,23 @@ def test_decline_share_appears_only_when_a_call_was_decisive() -> None:
     assert page.status_code == 200
     assert "Decline share 50.0%" in page.text
     assert "₹499" in page.text
-    assert "in returns prevented" in page.text
+    assert "confirmed for dispatch" in page.text
+    assert "50%" in page.text
     assert "RTO" not in page.text
     assert "place" not in page.text.lower()
     assert "retry" not in page.text.lower()
 
 
 def test_cockpit_stylesheet_uses_the_landing_palette() -> None:
-    response = _client().get("/static/cockpit.css")
+    response = _client().get("/static/cockpit.css?v=dash7")
     assert response.status_code == 200
+    assert "stat-grid" in response.text
+    assert "hero-line" in response.text
+    assert "hero-stats" in response.text
+    assert "chart-wrap" in response.text
+    chart = _client().get("/static/chart.umd.min.js")
+    assert chart.status_code == 200
+    assert "Chart" in chart.text
     assert "#0a0e1a" in response.text
     assert "#38bdf8" in response.text
     assert "#34d399" in response.text
@@ -333,3 +401,93 @@ def test_dashboard_times_display_in_ist() -> None:
     detail = client.get(f"/app/orders/{order_id}")
     assert detail.status_code == 200
     assert "2026-12-16 22:00" in detail.text
+
+
+def _outcomes(html: str) -> list[dict[str, object]]:
+    match = re.search(
+        r'<script type="application/json" id="outcomes-data">(.*?)</script>',
+        html,
+        re.S,
+    )
+    assert match is not None
+    payload = json.loads(match.group(1))
+    assert isinstance(payload, list)
+    return payload
+
+
+def test_outcomes_chart_buckets_real_orders_by_ist_day() -> None:
+    client = _client()
+    token = _signup(client, "chart@shop.example", "Chart Shop")
+    _queue(client, token, "ORD-YES", "+919444440001", "Yes")
+    _queue(client, token, "ORD-NO", "+919444440002", "No")
+    _queue(client, token, "ORD-MAYBE", "+919444440003", "Maybe")
+    _queue(client, token, "ORD-WAIT", "+919444440004", "Wait")
+    board = dashboard_for(find_user_by_email("chart@shop.example").merchant_id)  # type: ignore[union-attr]
+    jobs = {row.external_order_id: row.job_id for row in board.orders}
+    assert jobs["ORD-YES"] and jobs["ORD-NO"] and jobs["ORD-MAYBE"]
+    note_speech(jobs["ORD-YES"], "CONFIRMED", "haan")
+    apply_listen_result(jobs["ORD-YES"])
+    note_speech(jobs["ORD-NO"], "DECLINED", "nahi")
+    apply_listen_result(jobs["ORD-NO"])
+    apply_digits(jobs["ORD-MAYBE"], "9")
+
+    ist = ZoneInfo("Asia/Kolkata")
+    today = datetime.now(timezone.utc).astimezone(ist).date()
+    yesterday = today - timedelta(days=1)
+    older = today - timedelta(days=20)
+    stamps = {
+        "ORD-YES": datetime(yesterday.year, yesterday.month, yesterday.day, 12, 0, tzinfo=timezone.utc),
+        "ORD-NO": datetime(today.year, today.month, today.day, 4, 0, tzinfo=timezone.utc),
+        "ORD-MAYBE": datetime(yesterday.year, yesterday.month, yesterday.day, 20, 0, tzinfo=timezone.utc),
+        "ORD-WAIT": datetime(older.year, older.month, older.day, 12, 0, tzinfo=timezone.utc),
+    }
+    # 20:00 UTC is 01:30 IST the next calendar day.
+    session = session_factory()()
+    for order in board.orders:
+        session.execute(
+            update(OrderRow)
+            .where(OrderRow.id == order.order_id)
+            .values(created_at=stamps[order.external_order_id])
+        )
+    session.commit()
+    session.close()
+
+    page = client.get("/app")
+    assert page.status_code == 200
+    days = _outcomes(page.text)
+    assert len(days) == 14
+    by_day = {str(item["day"]): item for item in days}
+    yes_day = stamps["ORD-YES"].astimezone(ist).date().isoformat()
+    no_day = stamps["ORD-NO"].astimezone(ist).date().isoformat()
+    maybe_day = stamps["ORD-MAYBE"].astimezone(ist).date().isoformat()
+    assert by_day[yes_day]["confirmed"] == 1
+    assert by_day[no_day]["declined"] == 1
+    assert by_day[maybe_day]["unclear"] == 1
+    assert sum(int(item["confirmed"]) for item in days) == 1
+    assert sum(int(item["declined"]) for item in days) == 1
+    assert sum(int(item["unclear"]) for item in days) == 1
+    live = client.get("/app/live")
+    assert live.status_code == 200
+    assert _outcomes(live.text) == days
+
+
+def test_outcomes_chart_hides_the_other_merchant() -> None:
+    alpha = _client()
+    beta = _client()
+    token_a = _signup(alpha, "chart-a@shop.example", "Chart A")
+    token_b = _signup(beta, "chart-b@shop.example", "Chart B")
+    _queue(alpha, token_a, "CHART-A", PHONE_A, "Asha")
+    _queue(beta, token_b, "CHART-B", PHONE_B, "Bina")
+    job_b = next(
+        row.job_id
+        for row in dashboard_for(find_user_by_email("chart-b@shop.example").merchant_id).orders  # type: ignore[union-attr]
+        if row.phone == PHONE_B
+    )
+    assert job_b is not None
+    note_speech(job_b, "CONFIRMED", "haan")
+    apply_listen_result(job_b)
+
+    days = _outcomes(alpha.get("/app").text)
+    assert sum(int(item["confirmed"]) for item in days) == 0
+    other = _outcomes(beta.get("/app").text)
+    assert sum(int(item["confirmed"]) for item in other) == 1

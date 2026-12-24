@@ -42,6 +42,7 @@ voroute = [
     "alembic/versions/*.py",
     "templates/*.html",
     "static/*.css",
+    "static/*.js",
     "static/*.svg",
     "static/favicon-32.png",
 ]

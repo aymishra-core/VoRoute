@@ -3,6 +3,7 @@
 import json
 import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -363,6 +364,8 @@ def test_cockpit_stylesheet_uses_the_landing_palette() -> None:
     chart = _client().get("/static/chart.umd.min.js")
     assert chart.status_code == 200
     assert "Chart" in chart.text
+    package = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text()
+    assert '"static/*.js"' in package
     assert "#0a0e1a" in response.text
     assert "#38bdf8" in response.text
     assert "#34d399" in response.text

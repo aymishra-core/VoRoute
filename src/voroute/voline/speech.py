@@ -1,6 +1,7 @@
 """Turn a fixed confirmation script into an MP3 Twilio can fetch from R2."""
 
 import logging
+import re
 from typing import Protocol
 
 import httpx
@@ -13,6 +14,11 @@ MODEL_ID = "eleven_flash_v2_5"
 DEFAULT_VOICE_ID = "0h0djH5IqUoVaa1Pnuq7"
 AUDIO_URL_TTL_SECONDS = 900
 _TTS_URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
+# Sentence end only. A decimal such as 1299.50 must stay intact.
+_SENTENCE_END = re.compile(r"([.!?])(\s+)")
+_BREAK = '<break time="0.4s"/>'
+_QUESTION_BREAK = '<break time="0.55s"/>'
+_QUESTION_START = "Agar order chahiye"
 
 
 class SpeechError(Exception):
@@ -31,6 +37,23 @@ class AudioStore(Protocol):
 
 
 _store: AudioStore | None = None
+
+
+def paced_text(text: str) -> str:
+    """Insert short pauses between sentences for ElevenLabs. Wording stays the same."""
+
+    def _pause(match: re.Match[str]) -> str:
+        punct, space = match.group(1), match.group(2)
+        rest = text[match.end() :]
+        tag = _QUESTION_BREAK if rest.startswith(_QUESTION_START) else _BREAK
+        return f"{punct} {tag}{space}"
+
+    return _SENTENCE_END.sub(_pause, text)
+
+
+def _speed() -> float:
+    speed = float(settings.elevenlabs_speed)
+    return min(1.2, max(0.7, speed))
 
 
 def object_key(job_id: str, clip: str = "") -> str:
@@ -60,13 +83,14 @@ def synthesize(job_id: str, text: str, clip: str = "") -> str:
                 "Content-Type": "application/json",
             },
             json={
-                "text": text,
+                "text": paced_text(text),
                 "model_id": MODEL_ID,
                 "voice_settings": {
                     "stability": settings.elevenlabs_stability,
                     "similarity_boost": settings.elevenlabs_similarity,
                     "style": settings.elevenlabs_style,
                     "use_speaker_boost": settings.elevenlabs_speaker_boost,
+                    "speed": _speed(),
                 },
             },
             timeout=20.0,

@@ -54,8 +54,9 @@ templates = Jinja2Templates(directory=_PACKAGE / "templates")
 def _inr(amount: object) -> str:
     number = float(amount)  # type: ignore[arg-type]
     if number.is_integer():
-        return f"₹{int(number)}"
-    return f"₹{number:.2f}"
+        whole = f"{int(number):,}"
+        return f"₹{whole}"
+    return f"₹{number:,.2f}"
 
 
 _IST = ZoneInfo("Asia/Kolkata")

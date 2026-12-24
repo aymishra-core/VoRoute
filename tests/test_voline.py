@@ -213,8 +213,11 @@ def test_twiml_plays_elevenlabs_audio(monkeypatch: pytest.MonkeyPatch) -> None:
             "similarity_boost": 0.90,
             "style": 0.0,
             "use_speaker_boost": True,
+            "speed": 0.9,
         }
         assert "Namaste Asha ji" in body["text"]
+        assert '<break time="0.4s"/>' in body["text"]
+        assert '<break time="0.55s"/>' in body["text"]
         response = MagicMock()
         response.status_code = 200
         response.content = b"ID3fake-mp3"
@@ -475,7 +478,7 @@ def test_confirmed_close_plays_a_separate_elevenlabs_clip(
         body = kwargs["json"]
         assert body["model_id"] == "eleven_flash_v2_5"
         assert body["text"] == (
-            "Dhanyavaad Asha ji. Aapka order confirm ho gaya hai. Jald hi aapko mil jayega."
+            "Dhanyavaad Asha ji. <break time=\"0.4s\"/> Aapka order confirm ho gaya hai. <break time=\"0.4s\"/> Jald hi aapko mil jayega."
         )
         response = MagicMock()
         response.status_code = 200

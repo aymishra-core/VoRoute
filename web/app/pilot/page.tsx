@@ -39,7 +39,7 @@ export default function PilotPage() {
   return (
     <main className="site-shell">
       <nav className="nav wrap">
-        <a href="/" className="wordmark"><Mark />Vo<span>Route</span></a>
+        <a href="/" className="wordmark" aria-label="VoRoute"><Mark /><span className="wordmark-name">Vo<span>Route</span></span></a>
         <div className={`nav-links ${menuOpen ? 'open' : ''}`}>
           <a href="/#how" onClick={() => setMenuOpen(false)}>How it works</a>
           <a href="/#why" onClick={() => setMenuOpen(false)}>Why VoRoute</a>

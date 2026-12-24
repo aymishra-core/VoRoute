@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     elevenlabs_similarity: float = 0.90
     elevenlabs_style: float = 0.0
     elevenlabs_speaker_boost: bool = True
+    # Below 1.0 for a measured delivery. Flash accepts 0.7–1.2.
+    elevenlabs_speed: float = 0.9
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
     twilio_from_number: str = ""

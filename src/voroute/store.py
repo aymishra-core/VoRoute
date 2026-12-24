@@ -218,6 +218,7 @@ class Dashboard(NamedTuple):
     counts: MerchantCounts
     decline_share: float | None
     orders: list[OrderListItem]
+    returns_prevented: float
 
 
 class OrderDetail(NamedTuple):
@@ -258,10 +259,12 @@ def dashboard_for(merchant_id: str) -> Dashboard:
     with _session() as session:
         counts = _merchant_counts(session, merchant_id)
         orders = _recent_orders(session, merchant_id)
+        returns_prevented = _returns_prevented(session, merchant_id)
     return Dashboard(
         counts=counts,
         decline_share=_decline_share(counts.confirmed, counts.declined),
         orders=orders,
+        returns_prevented=returns_prevented,
     )
 
 
@@ -372,6 +375,33 @@ def _latest_job(session: Session, merchant_id: str, order_id: str) -> JobRow | N
     if not jobs:
         return None
     return max(jobs, key=_job_rank)
+
+
+def _returns_prevented(session: Session, merchant_id: str) -> float:
+    """Sum of declined order amounts. Used only as the dashboard estimate."""
+
+    orders = session.scalars(
+        select(OrderRow).where(OrderRow.merchant_id == merchant_id)
+    ).all()
+    if not orders:
+        return 0.0
+    jobs = session.scalars(
+        select(JobRow).where(
+            JobRow.merchant_id == merchant_id,
+            JobRow.order_id.in_([order.id for order in orders]),
+        )
+    ).all()
+    latest: dict[str, JobRow] = {}
+    for job in jobs:
+        current = latest.get(job.order_id)
+        if current is None or _job_rank(job) >= _job_rank(current):
+            latest[job.order_id] = job
+    total = 0.0
+    for order in orders:
+        job = latest.get(order.id)
+        if job is not None and job.status == JobStatus.DECLINED.value:
+            total += float(order.amount)
+    return total
 
 
 def _decline_share(confirmed: int, declined: int) -> float | None:

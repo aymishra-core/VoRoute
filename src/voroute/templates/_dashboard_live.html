@@ -1,48 +1,54 @@
+<section class="hero-metric" aria-label="Estimated returns prevented">
+  <p class="kicker">Estimate</p>
+  <p class="hero-amount">{{ dashboard.returns_prevented | inr }}</p>
+  <p class="hero-label">in returns prevented</p>
+  <p class="hero-note">Based on the amounts of declined orders. This is an estimate.</p>
+</section>
 <div class="strip" aria-label="Call counts">
   <div class="stat stat-confirmed"><b data-count="confirmed">{{ dashboard.counts.confirmed }}</b><span>Confirmed</span></div>
-  <div class="stat stat-declined"><b data-count="declined">{{ dashboard.counts.declined }}</b><span>Declined</span></div>
-  <div class="stat stat-unclear"><b data-count="unclear">{{ dashboard.counts.unclear }}</b><span>Unclear</span></div>
-  <div class="stat stat-progress"><b data-count="in_progress">{{ dashboard.counts.in_progress }}</b><span>In progress</span></div>
-  <div class="stat stat-failed"><b data-count="failed">{{ dashboard.counts.failed }}</b><span>Failed</span></div>
-  <div class="stat stat-cancelled"><b data-count="cancelled">{{ dashboard.counts.cancelled }}</b><span>Cancelled</span></div>
+  <div class="stat-side">
+    <div class="stat stat-declined"><b data-count="declined">{{ dashboard.counts.declined }}</b><span>Declined</span></div>
+    <div class="stat stat-unclear"><b data-count="unclear">{{ dashboard.counts.unclear }}</b><span>Unclear</span></div>
+    <div class="stat stat-progress"><b data-count="in_progress">{{ dashboard.counts.in_progress }}</b><span>In progress</span></div>
+    <div class="stat stat-failed"><b data-count="failed">{{ dashboard.counts.failed }}</b><span>Failed</span></div>
+    <div class="stat stat-cancelled"><b data-count="cancelled">{{ dashboard.counts.cancelled }}</b><span>Cancelled</span></div>
+  </div>
 </div>
 {% if dashboard.decline_share is not none %}
 <p class="share">Decline share {{ "%.1f"|format(dashboard.decline_share * 100) }}%</p>
 {% endif %}
 {% if dashboard.orders %}
-<div class="table-wrap">
-<table class="sheet">
-  <thead>
-    <tr>
-      <th>Time</th>
-      <th>Order</th>
-      <th>Customer</th>
-      <th>Phone</th>
-      <th>Amount</th>
-      <th>Status</th>
-      <th>Capture</th>
-    </tr>
-  </thead>
-  <tbody>
+<div class="feed" aria-label="Recent orders">
+  <div class="feed-head">
+    <h2>Activity</h2>
+    <p class="live-flag"><span class="live-dot" aria-hidden="true"></span> Updating</p>
+  </div>
+  <ul class="feed-list">
     {% for order in dashboard.orders %}
-    <tr>
-      <td class="mono">{{ order.created_at | when }}</td>
-      <td class="mono"><a href="/app/orders/{{ order.order_id }}">{{ order.external_order_id }}</a></td>
-      <td>{{ order.customer_name }}</td>
-      <td class="mono">{{ order.phone }}</td>
-      <td class="mono">{{ order.amount | inr }}</td>
-      <td>
-        {% if order.next_attempt_at %}
-        <span class="pill pill-scheduled">In progress</span><span class="hint">Retry scheduled · attempt {{ order.attempt_count + 1 }} of {{ order.max_attempts }}</span>
-        {% else %}
-        <span class="pill pill-{{ order.status | lower }}">{{ order.status }}</span>
-        {% endif %}
-      </td>
-      <td class="mono">{{ order.capture_path }}</td>
-    </tr>
+    <li>
+      <a class="feed-row" href="/app/orders/{{ order.order_id }}">
+        <div class="feed-main">
+          <strong>{{ order.customer_name }}</strong>
+          <span>{{ order.external_order_id }} · {{ order.phone }}</span>
+        </div>
+        <div class="feed-meta">
+          <span class="feed-amount">{{ order.amount | inr }}</span>
+          <span class="feed-time">{{ order.created_at | when }}</span>
+        </div>
+        <div class="feed-status">
+          {% if order.next_attempt_at %}
+          <span class="pill pill-scheduled">In progress</span><span class="hint">Retry scheduled · attempt {{ order.attempt_count + 1 }} of {{ order.max_attempts }}</span>
+          {% else %}
+          <span class="pill pill-{{ order.status | lower }}">{{ order.status }}</span>
+          {% endif %}
+          {% if order.capture_path %}
+          <span class="tag">{{ order.capture_path }}</span>
+          {% endif %}
+        </div>
+      </a>
+    </li>
     {% endfor %}
-  </tbody>
-</table>
+  </ul>
 </div>
 {% else %}
 <p class="empty">No orders yet.</p>

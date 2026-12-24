@@ -11,7 +11,7 @@ from voroute.models import Order
 from voroute.voflow import enqueue
 from voroute.voflow.dispatcher import note_speech
 from voroute.voline import speech
-from voroute.voline.speech import AUDIO_URL_TTL_SECONDS, SpeechError, synthesize
+from voroute.voline.speech import AUDIO_URL_TTL_SECONDS, SpeechError, paced_text, synthesize
 
 client = TestClient(app)
 
@@ -134,7 +134,46 @@ def test_synthesize_sends_calm_voice_settings(monkeypatch: pytest.MonkeyPatch) -
         "similarity_boost": 0.90,
         "style": 0.0,
         "use_speaker_boost": True,
+        "speed": 0.9,
     }
+    assert body["text"] == "Namaste"
+
+
+def test_paced_text_keeps_wording_and_leaves_decimals_alone() -> None:
+    spoken = (
+        "Namaste Asha ji. Aapne 1299.50 rupaye ka ek order kiya tha, cash on delivery. "
+        "Main bas confirm karna chahta hoon ki aapko yeh order chahiye. "
+        "Agar order chahiye toh 'haan' kahiye. Agar nahin chahiye toh 'nahin' kahiye."
+    )
+    paced = paced_text(spoken)
+    assert "1299.50" in paced
+    assert paced.replace(' <break time="0.4s"/>', "").replace(
+        ' <break time="0.55s"/>', ""
+    ) == spoken
+    assert '<break time="0.55s"/> Agar order chahiye' in paced
+    assert paced.endswith("kahiye.")
+
+
+def test_speed_comes_from_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "elevenlabs_api_key", "test-key")
+    monkeypatch.setattr(settings, "elevenlabs_speed", 0.82)
+    store = MemoryAudio()
+    monkeypatch.setattr(speech, "_store", store)
+    seen: dict[str, object] = {}
+
+    def fake_post(url: str, **kwargs: object) -> object:
+        seen["json"] = kwargs["json"]
+        response = type("Response", (), {})()
+        response.status_code = 200
+        response.content = b"ID3fake-mp3"
+        return response
+
+    monkeypatch.setattr(speech.httpx, "post", fake_post)
+    synthesize("job-speed", "Namaste ji. Theek hai.")
+    body = seen["json"]
+    assert isinstance(body, dict)
+    assert body["voice_settings"]["speed"] == 0.82
+    assert body["text"] == 'Namaste ji. <break time="0.4s"/> Theek hai.'
 
 
 def test_keypad_prompt_plays_the_same_elevenlabs_voice(
@@ -166,7 +205,7 @@ def test_keypad_prompt_plays_the_same_elevenlabs_voice(
     assert spoken == [
         (
             "https://api.elevenlabs.io/v1/text-to-speech/0h0djH5IqUoVaa1Pnuq7",
-            "Maaf kijiye, aapki baat theek se sunai nahin di. Koi baat nahin — aap number se bata sakte hain. Confirm karne ke liye ek dabaiye, aur cancel karne ke liye do dabaiye.",
+            "Maaf kijiye, aapki baat theek se sunai nahin di. <break time=\"0.4s\"/> Koi baat nahin — aap number se bata sakte hain. <break time=\"0.4s\"/> Confirm karne ke liye ek dabaiye, aur cancel karne ke liye do dabaiye.",
         )
     ]
     assert keypad_key in store.objects
@@ -274,7 +313,7 @@ def test_listen_result_on_another_client_reads_the_stored_verdict(
 
     assert response.status_code == 200
     assert spoken == [
-        "Theek hai Asha ji. Aapka order cancel kar diya gaya hai. Dhanyavaad."
+        "Theek hai Asha ji. <break time=\"0.4s\"/> Aapka order cancel kar diya gaya hai. <break time=\"0.4s\"/> Dhanyavaad."
     ]
     assert store.signed_url(f"audio/{job.job_id}-close.mp3") in response.text
     assert "<Hangup" in response.text

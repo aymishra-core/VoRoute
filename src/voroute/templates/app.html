@@ -2,8 +2,13 @@
 {% block title %}Dashboard — VoRoute{% endblock %}
 {% block header_extra %}{% include "logout.html" %}{% endblock %}
 {% block body %}
-<p class="kicker">Orders</p>
-<h1>Dashboard</h1>
+<div class="dash-head">
+  <div>
+    <p class="kicker">Overview</p>
+    <h1>Dashboard</h1>
+  </div>
+  <p class="live-flag"><span class="live-dot" aria-hidden="true"></span> Live</p>
+</div>
 <div id="dashboard-live" hx-get="/app/live" hx-trigger="every 5s" hx-swap="innerHTML">
   {% include "_dashboard_live.html" %}
 </div>

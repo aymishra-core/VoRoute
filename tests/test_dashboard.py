@@ -261,6 +261,12 @@ def test_empty_dashboard_has_no_specimen_row() -> None:
     assert "SPECIMEN" not in page.text
     assert "Decline share" not in page.text
     assert _count(page.text, "confirmed") == 0
+    assert "₹0" in page.text
+    assert "in returns prevented" in page.text
+    assert "This is an estimate." in page.text
+    assert 'class="wordmark-name">Vo<span>Route</span>' in page.text
+    assert "Vo Route" not in page.text
+    assert 'hx-trigger="every 5s"' in page.text
 
 
 def test_decline_share_appears_only_when_a_call_was_decisive() -> None:
@@ -279,6 +285,8 @@ def test_decline_share_appears_only_when_a_call_was_decisive() -> None:
     page = client.get("/app")
     assert page.status_code == 200
     assert "Decline share 50.0%" in page.text
+    assert "₹499" in page.text
+    assert "in returns prevented" in page.text
     assert "RTO" not in page.text
     assert "place" not in page.text.lower()
     assert "retry" not in page.text.lower()
